@@ -41,11 +41,6 @@ def main() -> None:
             output_directory / "calculator_program.drawio",
             layout_builder=layout_diagram_elk,
         ),
-        export_program_drawio(
-            build_elevator_sample_row(),
-            output_directory / "elevator_program_row.drawio",
-            layout_builder=layout_diagram_elk,
-        ),
     ]
     for output in outputs:
         print(f"Диаграмма сохранена: {output}")

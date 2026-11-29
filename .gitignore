@@ -10,5 +10,3 @@ dist/
 node_modules/
 AGENTS.md
 /examples/schemas
-*.drawio
-/labs

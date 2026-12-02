@@ -1,4 +1,4 @@
-
+"""Typed messages shared by CIAO automata and the Tkinter Window."""
 from __future__ import annotations
 
 from dataclasses import dataclass

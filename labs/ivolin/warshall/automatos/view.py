@@ -1,4 +1,4 @@
-
+"""CIAO View: commands to UI are emitted, never calling Tk directly."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -40,6 +40,12 @@ class WarshallView(ViewAutomaton[WarshallViewContext]):
     @provided_command
     def tick(self) -> None: ...
 
+    @provided_command
+    def restart_ready(self) -> None: ...
+
+    @provided_command
+    def step_ready(self) -> None: ...
+
     @required_command
     def start(self, request: StartInput) -> None: ...
 
@@ -54,6 +60,12 @@ class WarshallView(ViewAutomaton[WarshallViewContext]):
 
     @required_command(external=True)
     def render_data(self, presentation: MatrixPresentation) -> None: ...
+
+    @required_command(external=True)
+    def allow_restart(self) -> None: ...
+
+    @required_command(external=True)
+    def allow_step(self) -> None: ...
 
     @action(emits=(start,))
     def request_start(self, ctx: WarshallViewContext, request: StartInput, emits: Emits) -> None:
@@ -84,6 +96,14 @@ class WarshallView(ViewAutomaton[WarshallViewContext]):
         )
         emits[self.draw_completed]()
 
+    @action(emit=allow_restart)
+    def present_restart_ready(self, ctx: WarshallViewContext, emit: Emit) -> None:
+        emit()
+
+    @action(emit=allow_step)
+    def present_step_ready(self, ctx: WarshallViewContext, emit: Emit) -> None:
+        emit()
+
     on_start = transition(
         source=idle, event=start_clicked, actions=(request_start,), target=active,
     )
@@ -92,6 +112,14 @@ class WarshallView(ViewAutomaton[WarshallViewContext]):
     )
     on_next = transition(
         source=active, event=next_clicked, actions=(request_step,), target=active,
+    )
+    on_restart_ready = transition(
+        source=active, event=restart_ready,
+        actions=(present_restart_ready,), target=active,
+    )
+    on_step_ready = transition(
+        source=active, event=step_ready,
+        actions=(present_step_ready,), target=active,
     )
     on_draw = transition(
         source=active, event=draw, actions=(remember,), target=painting,

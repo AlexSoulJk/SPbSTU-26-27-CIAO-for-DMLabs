@@ -1,4 +1,4 @@
-
+"""CIAO Program: exact Controller/View connections, no UI dependencies."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -26,6 +26,8 @@ def build_program() -> WarshallSample:
             Connection((view, WarshallView.next_step), (controller, WarshallController.next_step)),
             Connection((controller, WarshallController.draw), (view, WarshallView.draw)),
             Connection((view, WarshallView.draw_completed), (controller, WarshallController.draw_completed)),
+            Connection((controller, WarshallController.restart_ready), (view, WarshallView.restart_ready)),
+            Connection((controller, WarshallController.step_ready), (view, WarshallView.step_ready)),
             Connection((controller, WarshallController.continue_run), (controller, WarshallController.tick)),
             Connection((view, WarshallView.continue_render), (view, WarshallView.tick)),
         ),

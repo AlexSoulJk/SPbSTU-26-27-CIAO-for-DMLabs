@@ -1,4 +1,4 @@
-
+"""Tkinter-only Window. Receives typed presentation; never accesses CIAO Runtime."""
 from __future__ import annotations
 
 import tkinter as tk
@@ -55,7 +55,12 @@ class WarshallWindow(ttk.Frame, BaseWindow):
         return canvas
 
     def read_start_input(self) -> StartInput:
-        return StartInput(parse_matrix(self.input.get("1.0", "end")), RunMode(self._mode.get()))
+        # Сначала валидация: при ошибке ввода кнопки не должны блокироваться.
+        request = StartInput(parse_matrix(self.input.get("1.0", "end")), RunMode(self._mode.get()))
+        # Сразу блокируем повторный start, не дожидаясь первого кадра.
+        self.start_button.state(["disabled"])
+        self.next_button.state(["disabled"])
+        return request
 
     @staticmethod
     def _render_matrix(canvas: tk.Canvas, values: Matrix, *, original: Matrix,
@@ -99,9 +104,18 @@ class WarshallWindow(ttk.Frame, BaseWindow):
         )
         self.status.configure(text="Транзитивное замыкание построено" if presentation.finished
                               else "Шаг выполнен — матрица обновлена")
-        self.start_button.state(["!disabled"] if presentation.finished else ["disabled"])
-        manual_active = not presentation.finished and self._mode.get() == RunMode.STEP.value
-        self.next_button.state(["!disabled"] if manual_active else ["disabled"])
+        # Здесь НЕЛЬЗЯ разрешать нажатия: финальный кадр уже отображён,
+        # но событие draw_completed ещё может ожидать обработки Runtime.
+        self.start_button.state(["disabled"])
+        self.next_button.state(["disabled"])
+
+    def allow_restart(self) -> None:
+        """Вызвано View после подтверждённого перехода Controller в completed."""
+        self.start_button.state(["!disabled"])
+
+    def allow_step(self) -> None:
+        """Вызвано View после подтверждённого перехода Controller в paused."""
+        self.next_button.state(["!disabled"])
 
     def show_error(self, error: UIErrorInfo) -> None:
         messagebox.showerror(error.title, error.message, parent=self)

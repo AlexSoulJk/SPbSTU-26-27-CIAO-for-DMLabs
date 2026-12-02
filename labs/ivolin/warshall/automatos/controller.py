@@ -1,4 +1,9 @@
+"""Warshall Controller implemented with the actual declarative CIAO API.
 
+Three nested loops are three stable states (for_i, for_j, for_k).
+Each evaluation of a loop guard consumes one Controller.tick.
+After each cell update, Controller waits for the View acknowledgement.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -62,6 +67,12 @@ class WarshallController(ControllerAutomaton[WarshallContext]):
 
     @required_command(text="следующий вычислительный переход")
     def continue_run(self) -> None: ...
+
+    @required_command(text="можно начать новый запуск")
+    def restart_ready(self) -> None: ...
+
+    @required_command(text="можно выполнить следующий шаг")
+    def step_ready(self) -> None: ...
 
     @guard(text="i <= n")
     def has_i(self, ctx: WarshallContext) -> bool:
@@ -146,6 +157,16 @@ class WarshallController(ControllerAutomaton[WarshallContext]):
     def schedule_next(self, ctx: WarshallContext, emit: Emit) -> None:
         emit()
 
+    @action(emit=restart_ready)
+    def notify_restart_ready(self, ctx: WarshallContext, emit: Emit) -> None:
+        # Внешнюю кнопку включаем ТОЛЬКО после завершения перехода wait_view -> completed.
+        emit()
+
+    @action(emit=step_ready)
+    def notify_step_ready(self, ctx: WarshallContext, emit: Emit) -> None:
+        # Аналогично: разрешаем нажатие "Шаг" лишь после wait_view -> paused.
+        emit()
+
     @action(emit=draw)
     def publish(self, ctx: WarshallContext, emit: Emit) -> None:
         emit(
@@ -194,7 +215,7 @@ class WarshallController(ControllerAutomaton[WarshallContext]):
     )
     on_final_draw = transition(
         source=wait_view, event=draw_completed, guard=final_frame,
-        target=completed,
+        actions=(notify_restart_ready,), target=completed,
     )
     on_auto_draw = transition(
         source=wait_view, event=draw_completed, guard=automatic,
@@ -202,7 +223,7 @@ class WarshallController(ControllerAutomaton[WarshallContext]):
     )
     on_step_draw = transition(
         source=wait_view, event=draw_completed, otherwise=True,
-        target=paused,
+        actions=(notify_step_ready,), target=paused,
     )
     on_next = transition(
         source=paused, event=next_step,

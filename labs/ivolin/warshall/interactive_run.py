@@ -1,4 +1,4 @@
-
+"""Connect actual CIAO Runtime with Tkinter using TkConnection."""
 from __future__ import annotations
 
 import tkinter as tk
@@ -28,6 +28,8 @@ def main() -> None:
     )
     connection.bind_event(window.next_button, (built.view, WarshallView.next_clicked))
     connection.bind_command((built.view, WarshallView.render_data), window.render_data)
+    connection.bind_command((built.view, WarshallView.allow_restart), window.allow_restart)
+    connection.bind_command((built.view, WarshallView.allow_step), window.allow_step)
     root.mainloop()
 
 

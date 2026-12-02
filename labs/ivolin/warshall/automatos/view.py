@@ -1,0 +1,104 @@
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from ciao import (
+    AutomatonContext,
+    Emits,
+    State,
+    ViewAutomaton,
+    action,
+    provided_command,
+    required_command,
+    transition,
+)
+
+from ..contracts import MatrixPresentation, StartInput, WarshallSnapshot
+
+
+@dataclass
+class WarshallViewContext(AutomatonContext):
+    snapshot: WarshallSnapshot | None = None
+    view_ticks: int = 0
+
+
+class WarshallView(ViewAutomaton[WarshallViewContext]):
+    idle = State(initial=True)
+    active = State()
+    painting = State()
+
+    @provided_command(external=True)
+    def start_clicked(self, request: StartInput) -> None: ...
+
+    @provided_command(external=True)
+    def next_clicked(self) -> None: ...
+
+    @provided_command
+    def draw(self, snapshot: WarshallSnapshot) -> None: ...
+
+    @provided_command
+    def tick(self) -> None: ...
+
+    @required_command
+    def start(self, request: StartInput) -> None: ...
+
+    @required_command
+    def next_step(self) -> None: ...
+
+    @required_command
+    def draw_completed(self) -> None: ...
+
+    @required_command(text="следующая отрисовка")
+    def continue_render(self) -> None: ...
+
+    @required_command(external=True)
+    def render_data(self, presentation: MatrixPresentation) -> None: ...
+
+    @action(emits=(start,))
+    def request_start(self, ctx: WarshallViewContext, request: StartInput, emits: Emits) -> None:
+        ctx.snapshot = None
+        ctx.view_ticks = 0
+        emits[self.start](request)
+
+    @action(emits=(next_step,))
+    def request_step(self, ctx: WarshallViewContext, emits: Emits) -> None:
+        emits[self.next_step]()
+
+    @action(emits=(continue_render,))
+    def remember(self, ctx: WarshallViewContext, snapshot: WarshallSnapshot, emits: Emits) -> None:
+        ctx.snapshot = snapshot
+        emits[self.continue_render]()
+
+    @action(emits=(render_data, draw_completed))
+    def display_and_ack(self, ctx: WarshallViewContext, emits: Emits) -> None:
+        ctx.view_ticks += 1
+        if ctx.snapshot is None:
+            raise RuntimeError("Перед отрисовкой View должен получить снимок")
+        s = ctx.snapshot
+        emits[self.render_data](
+            MatrixPresentation(
+                s.original, s.closure, s.intermediate, s.row, s.column,
+                s.checked, s.added, s.controller_ticks, ctx.view_ticks, s.finished,
+            )
+        )
+        emits[self.draw_completed]()
+
+    on_start = transition(
+        source=idle, event=start_clicked, actions=(request_start,), target=active,
+    )
+    on_restart = transition(
+        source=active, event=start_clicked, actions=(request_start,), target=active,
+    )
+    on_next = transition(
+        source=active, event=next_clicked, actions=(request_step,), target=active,
+    )
+    on_draw = transition(
+        source=active, event=draw, actions=(remember,), target=painting,
+    )
+    on_tick = transition(
+        source=painting, event=tick, actions=(display_and_ack,), target=active,
+    )
+
+
+__all__ = ["WarshallView", "WarshallViewContext"]

@@ -91,7 +91,7 @@ class WarshallController(ControllerAutomaton[WarshallContext]):
         return ctx.finished
 
     @guard(text="автоматическое выполнение, не финал")
-	def automatic(self, ctx: WarshallContext) -> bool:
+    def automatic(self, ctx: WarshallContext) -> bool:
     	return not ctx.finished and ctx.mode is RunMode.AUTOMATIC
 
     @action

@@ -63,8 +63,10 @@ class FloydWindow(ttk.Frame, BaseWindow):
         self.next_button = ttk.Button(actions, text="Следующий шаг", state="disabled")
         self.next_button.grid(row=0, column=1, padx=(0, 8))
         self.auto_button = ttk.Button(actions, text="До конца", state="disabled")
-        self.auto_button.grid(row=0, column=2)
-        self.status_label = ttk.Label(self, text="Введите матрицу и нажмите «Начать»")
+        self.auto_button.grid(row=0, column=2, padx=(0, 8))
+        self.reset_button = ttk.Button(actions, text="Сброс")
+        self.reset_button.grid(row=0, column=3)
+        self.status_label = ttk.Label(self)
         self.status_label.grid(row=3, column=0, sticky="w", pady=(8, 0))
         matrices = ttk.Frame(self)
         matrices.grid(row=4, column=0, sticky="nw", pady=10)
@@ -74,6 +76,13 @@ class FloydWindow(ttk.Frame, BaseWindow):
         self.predecessor_frame.grid(row=0, column=1, sticky="n")
         self._distance_cells: dict[tuple[int, int], tk.Label] = {}
         self._predecessor_cells: dict[tuple[int, int], tk.Label] = {}
+        self.reset()
+
+    def reset(self) -> None:
+        self._draw_matrix(self.distance_frame, self._distance_cells, (), {})
+        self._draw_matrix(self.predecessor_frame, self._predecessor_cells, (), {})
+        self.render_status(StatusPresentation("Введите матрицу и нажмите «Начать»"))
+        self.render_controls(ControlsPresentation(True, False, False))
 
     def read_start_input(self) -> StartInput:
         return StartInput(parse_matrix(self.matrix_input.get("1.0", "end")))

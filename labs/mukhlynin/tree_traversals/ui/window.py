@@ -63,17 +63,28 @@ class TraversalWindow(ttk.Frame, BaseWindow):
         self.start_button.grid(row=0, column=2, padx=5)
         self.next_button = ttk.Button(controls, text="Следующий шаг", state="disabled")
         self.next_button.grid(row=0, column=3, padx=5)
+        self.reset_button = ttk.Button(controls, text="Сброс")
+        self.reset_button.grid(row=0, column=4, padx=5)
 
         self.canvas = tk.Canvas(self, width=900, height=330, background="white")
         self.canvas.grid(row=3, column=0, sticky="ew", pady=10)
-        self.stack_label = ttk.Label(self, text="Стек T: []")
+        self.stack_label = ttk.Label(self)
         self.stack_label.grid(row=4, column=0, sticky="w")
-        self.latest_label = ttk.Label(self, text="Последнее значение x: —")
+        self.latest_label = ttk.Label(self)
         self.latest_label.grid(row=5, column=0, sticky="w")
-        self.output_label = ttk.Label(self, text="Выход: []")
+        self.output_label = ttk.Label(self)
         self.output_label.grid(row=6, column=0, sticky="w")
-        self.status_label = ttk.Label(self, text="Выберите обход и нажмите «Начать»")
+        self.status_label = ttk.Label(self)
         self.status_label.grid(row=7, column=0, sticky="w", pady=(8, 0))
+        self.reset()
+
+    def reset(self) -> None:
+        self.canvas.delete("all")
+        self.stack_label.configure(text="Стек T: []")
+        self.latest_label.configure(text="Последнее значение x: —")
+        self.output_label.configure(text="Выход: []")
+        self.render_status(StatusPresentation("Выберите обход и нажмите «Начать»"))
+        self.render_controls(ControlsPresentation(True, False))
 
     def read_start_input(self) -> StartInput:
         return StartInput(parse_tree(self._tree_text.get()), TraversalMode(self._mode.get()))

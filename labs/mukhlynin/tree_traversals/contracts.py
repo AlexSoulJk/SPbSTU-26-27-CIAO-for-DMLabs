@@ -2,13 +2,14 @@
 
 from dataclasses import dataclass
 from enum import Enum
+from typing import Self
 
 
 @dataclass(frozen=True, eq=False, slots=True)
 class Node:
     key: int
-    left: Node | None = None
-    right: Node | None = None
+    left: Self | None = None
+    right: Self | None = None
 
 
 class TraversalMode(str, Enum):

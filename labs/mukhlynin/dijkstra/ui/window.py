@@ -77,9 +77,11 @@ class DijkstraWindow(ttk.Frame, BaseWindow):
         self.start_button = ttk.Button(actions, text="Начать")
         self.start_button.grid(row=0, column=0, padx=(0, 8))
         self.next_button = ttk.Button(actions, text="Следующий шаг", state="disabled")
-        self.next_button.grid(row=0, column=1)
+        self.next_button.grid(row=0, column=1, padx=(0, 8))
+        self.reset_button = ttk.Button(actions, text="Сброс")
+        self.reset_button.grid(row=0, column=2)
 
-        self.status = ttk.Label(self, text="Введите граф и нажмите «Начать»")
+        self.status = ttk.Label(self)
         self.status.grid(row=4, column=0, sticky="w")
         self.canvas = tk.Canvas(self, width=520, height=340, background="white")
         self.canvas.grid(row=5, column=0, sticky="nsew", pady=8)
@@ -88,6 +90,14 @@ class DijkstraWindow(ttk.Frame, BaseWindow):
             self.table.heading(key, text=title)
             self.table.column(key, anchor="center", width=100)
         self.table.grid(row=6, column=0, sticky="ew")
+        self.reset()
+
+    def reset(self) -> None:
+        self.canvas.delete("all")
+        for item in self.table.get_children():
+            self.table.delete(item)
+        self.status.configure(text="Введите граф и нажмите «Начать»")
+        self.render_controls(ControlsPresentation(True, False))
 
     def read_start_input(self) -> StartInput:
         return parse_edges(

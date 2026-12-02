@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from ciao import (
     AutomatonContext,
+    Emit,
     Emits,
     State,
     ViewAutomaton,

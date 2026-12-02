@@ -29,6 +29,8 @@ def main() -> None:
                    lambda: runtime.send(sample.view, TraversalView.frame_presented) if root.winfo_exists() else None)
 
     connection.bind_command((sample.view, TraversalView.render_data), show_frame)
+    # Final completion is a separate CIAO effect; no frame_presented ACK here.
+    connection.bind_command((sample.view, TraversalView.render_final), window.render_data)
     connection.bind_command((sample.view, TraversalView.allow_restart), window.allow_restart)
     connection.bind_command((sample.view, TraversalView.allow_step), window.allow_step)
     root.mainloop()

@@ -62,6 +62,9 @@ class TraversalView(ViewAutomaton[TraversalViewContext]):
     def render_data(self, presentation: TraversalPresentation) -> None: ...
 
     @required_command(external=True)
+    def render_final(self, presentation: TraversalPresentation) -> None: ...
+
+    @required_command(external=True)
     def allow_restart(self) -> None: ...
 
     @required_command(external=True)
@@ -98,7 +101,8 @@ class TraversalView(ViewAutomaton[TraversalViewContext]):
     def acknowledge(self, ctx: TraversalViewContext, emit: Emit) -> None:
         emit()
 
-    @action(emit=render_data)
+    # Controller.complete is not a draw frame: it MUST NOT trigger frame_presented.
+    @action(emit=render_final)
     def show_completed(self, ctx: TraversalViewContext, snapshot: TraversalSnapshot, emit: Emit) -> None:
         ctx.snapshot = snapshot
         emit(TraversalPresentation(snapshot, ctx.view_ticks))

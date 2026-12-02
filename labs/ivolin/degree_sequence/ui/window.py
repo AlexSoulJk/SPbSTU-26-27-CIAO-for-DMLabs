@@ -111,6 +111,7 @@ class DegreeWindow(ttk.Frame, BaseWindow):
         request = StartInput(parse_degrees(self.degrees.get()), RunMode(self._mode.get()))
         self._running_mode = request.mode
         self._last = None
+        self.start_button.configure(text="Применить / построить")
         self.start_button.state(["disabled"])
         self.next_button.state(["disabled"])
         self.list_canvas.delete("all")
@@ -125,7 +126,7 @@ class DegreeWindow(ttk.Frame, BaseWindow):
         s = presentation.snapshot
         p = len(s.original)
         self.metrics.configure(text=(
-            f"p={p}   Σd={sum(s.original)}   Контроллер: {s.phase.value}   "
+            f"p={p}   Σd={sum(s.original)}   Контроллер: {'ЗАВЕРШЕНО' if s.finished else s.phase.value}   "
             f"Controller.tick={s.controller_ticks}   View.tick={presentation.view_ticks}"
         ))
         verdicts = {
@@ -143,7 +144,15 @@ class DegreeWindow(ttk.Frame, BaseWindow):
         ))
         self.edge_label.configure(text="Рёбра: " + (", ".join(f"({u},{v})" for u, v in s.edges) or "∅"))
         self.reason.configure(text=REASONS.get(s.reason, ""))
-        self.status.configure(text=s.message)
+        if s.finished and s.verdict == "GRAPHICAL":
+            self.status.configure(text=(
+                "Алгоритм завершён: остаточные степени равны нулю, "
+                "граф построен. Можно выполнить новый запуск."
+            ))
+        elif s.finished:
+            self.status.configure(text=f"Алгоритм завершён: {s.message}. Можно выполнить новый запуск.")
+        else:
+            self.status.configure(text=s.message)
         self._draw_list()
         self._draw_graph()
         self.start_button.state(["disabled"])
@@ -197,6 +206,7 @@ class DegreeWindow(ttk.Frame, BaseWindow):
                           font=("TkDefaultFont",max(10,int(.66*rad)),"bold"))
 
     def allow_restart(self) -> None:
+        self.start_button.configure(text="Запустить заново")
         self.start_button.state(["!disabled"])
 
     def allow_step(self) -> None:

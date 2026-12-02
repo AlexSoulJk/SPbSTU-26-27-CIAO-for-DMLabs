@@ -25,7 +25,8 @@ def main() -> None:
 
     def show_frame(data: DegreePresentation) -> None:
         window.render_data(data)
-        root.after(window.frame_delay_ms(),
+        delay = 0 if data.snapshot.finished else window.frame_delay_ms()
+        root.after(delay,
                    lambda: runtime.send(sample.view, DegreeView.frame_presented) if root.winfo_exists() else None)
 
     connection.bind_command((sample.view, DegreeView.render_data), show_frame)

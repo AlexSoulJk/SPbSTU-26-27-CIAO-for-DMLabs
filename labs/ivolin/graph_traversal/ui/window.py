@@ -96,6 +96,7 @@ class TraversalWindow(ttk.Frame, BaseWindow):
         if not 1 <= req.start_vertex <= p:
             raise ValueError("Начальная вершина должна быть от 1 до p")
         self._running_mode = req.mode
+        self.start_button.configure(text="Применить / построить")
         self.start_button.state(["disabled"])
         self.next_button.state(["disabled"])
         self._last = None
@@ -116,7 +117,10 @@ class TraversalWindow(ttk.Frame, BaseWindow):
         self.marks.configure(text="x: " + ", ".join(f"{i}:{v if v is not None else '—'}"
                                                        for i, v in enumerate(s.marks, 1)))
         self.order.configure(text="Порядок обхода: " + (" → ".join(map(str, s.order)) or "∅"))
-        self.status.configure(text=("Обход завершён" if s.finished else s.message))
+        self.status.configure(text=(
+            f"Обход {s.kind.value} завершён. Можно запустить новый обход."
+            if s.finished else s.message
+        ))
         self._draw()
         self.start_button.state(["disabled"])
         self.next_button.state(["disabled"])
@@ -144,6 +148,7 @@ class TraversalWindow(ttk.Frame, BaseWindow):
                           font=("TkDefaultFont", max(10, int(rad*.65)), "bold"))
 
     def allow_restart(self) -> None:
+        self.start_button.configure(text="Запустить заново")
         self.start_button.state(["!disabled"])
 
     def allow_step(self) -> None:

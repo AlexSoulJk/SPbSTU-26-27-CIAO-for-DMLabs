@@ -22,20 +22,41 @@ class Result:
     trace: tuple[Any, ...]
 
 
+def drive_to_completion(runtime: Runtime, sample: object, size: int, mode: RunMode) -> None:
+    """Headless подтверждает каждый кадр немедленно вместо задержки Tkinter.
+
+    Это тот же внешний сигнал frame_presented, что отправляет окно.
+    Математические переходы и счетчики остаются внутри настоящего CIAO Runtime.
+    """
+    acknowledged = 0
+    for _ in range(4 * (size ** 3 + 2)):
+        runtime.run()
+        controller = runtime.snapshot(sample.controller).context
+        view = runtime.snapshot(sample.view).context
+
+        if view.view_ticks > acknowledged:
+            if view.view_ticks != acknowledged + 1:
+                raise AssertionError("View отправил несколько кадров без подтверждения")
+            runtime.send(sample.view, WarshallView.frame_presented)
+            acknowledged += 1
+            continue
+
+        # После ACK финального кадра Controller достигает completed.
+        if controller.finished:
+            return
+
+        if mode is RunMode.STEP:
+            runtime.send(sample.view, WarshallView.next_clicked)
+        else:
+            raise AssertionError("В автоматическом режиме Runtime остановился без кадра")
+    raise AssertionError("Превышено допустимое число шагов headless-драйвера")
+
+
 def run_warshall(matrix: Matrix, mode: RunMode = RunMode.AUTOMATIC) -> Result:
     sample = build_program()
     runtime = Runtime(sample.program)
     runtime.send(sample.view, WarshallView.start_clicked, StartInput(matrix, mode))
-    runtime.run()
-
-    if mode is RunMode.STEP:
-        max_clicks = len(matrix) ** 3 + 2
-        for _ in range(max_clicks):
-            snap = runtime.snapshot(sample.controller)
-            if snap.context.finished:
-                break
-            runtime.send(sample.view, WarshallView.next_clicked)
-            runtime.run()
+    drive_to_completion(runtime, sample, len(matrix), mode)
 
     controller = runtime.snapshot(sample.controller).context
     view = runtime.snapshot(sample.view).context

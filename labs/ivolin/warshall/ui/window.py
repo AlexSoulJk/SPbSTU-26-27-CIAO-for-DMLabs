@@ -14,6 +14,8 @@ class WarshallWindow(ttk.Frame, BaseWindow):
         super().__init__(master, padding=12)
         self.columnconfigure(0, weight=1)
         self._mode = tk.StringVar(value=RunMode.STEP.value)
+        self._running_mode = RunMode.STEP
+        self._frame_ms = tk.IntVar(value=230)
         ttk.Label(self, text="Алгоритм Уоршалла — CIAO", font=("TkDefaultFont", 18, "bold")).grid(
             row=0, column=0, sticky="w", pady=(0, 10)
         )
@@ -32,6 +34,10 @@ class WarshallWindow(ttk.Frame, BaseWindow):
         self.start_button.pack(fill="x", pady=(8, 4))
         self.next_button = ttk.Button(controls, text="Шаг ▶")
         self.next_button.pack(fill="x")
+        ttk.Label(controls, text="Задержка автопоказа, мс").pack(anchor="w", pady=(8, 0))
+        tk.Scale(controls, from_=80, to=900, resolution=20,
+                 orient="horizontal", showvalue=True,
+                 variable=self._frame_ms, length=230).pack(fill="x")
         self.next_button.state(["disabled"])
         self.metrics = ttk.Label(self, text="Введите матрицу и нажмите «Построить»")
         self.metrics.grid(row=2, column=0, sticky="w", pady=(10, 4))
@@ -57,10 +63,15 @@ class WarshallWindow(ttk.Frame, BaseWindow):
     def read_start_input(self) -> StartInput:
         # Сначала валидация: при ошибке ввода кнопки не должны блокироваться.
         request = StartInput(parse_matrix(self.input.get("1.0", "end")), RunMode(self._mode.get()))
+        self._running_mode = request.mode
         # Сразу блокируем повторный start, не дожидаясь первого кадра.
         self.start_button.state(["disabled"])
         self.next_button.state(["disabled"])
         return request
+
+    def frame_delay_ms(self) -> int:
+        """В автоматическом режиме кадр должен быть видим до следующего tick."""
+        return self._frame_ms.get() if self._running_mode is RunMode.AUTOMATIC else 0
 
     @staticmethod
     def _render_matrix(canvas: tk.Canvas, values: Matrix, *, original: Matrix,

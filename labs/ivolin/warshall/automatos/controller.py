@@ -90,9 +90,11 @@ class WarshallController(ControllerAutomaton[WarshallContext]):
     def final_frame(self, ctx: WarshallContext) -> bool:
         return ctx.finished
 
-    @guard(text="автоматическое выполнение, не финал")
+    @guard(text="автоматический режим и вычисление не завершено")
     def automatic(self, ctx: WarshallContext) -> bool:
-    	return not ctx.finished and ctx.mode is RunMode.AUTOMATIC
+        # В финальном кадре finished=True. Иначе в автоматическом режиме
+        # одновременно сработают final_frame и automatic (AmbiguousTransitionError).
+        return not ctx.finished and ctx.mode is RunMode.AUTOMATIC
 
     @action
     def initialize(self, ctx: WarshallContext, request: StartInput) -> None:

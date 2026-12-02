@@ -28,6 +28,7 @@ class WarshallView(ViewAutomaton[WarshallViewContext]):
     idle = State(initial=True)
     active = State()
     painting = State()
+    awaiting_frame = State()
 
     @provided_command(external=True)
     def start_clicked(self, request: StartInput) -> None: ...
@@ -40,6 +41,9 @@ class WarshallView(ViewAutomaton[WarshallViewContext]):
 
     @provided_command
     def tick(self) -> None: ...
+
+    @provided_command(external=True)
+    def frame_presented(self) -> None: ...
 
     @provided_command
     def restart_ready(self) -> None: ...
@@ -83,19 +87,24 @@ class WarshallView(ViewAutomaton[WarshallViewContext]):
         ctx.snapshot = snapshot
         emits[self.continue_render]()
 
-    @action(emits=(render_data, draw_completed))
-    def display_and_ack(self, ctx: WarshallViewContext, emits: Emits) -> None:
+    @action(emit=render_data)
+    def display_frame(self, ctx: WarshallViewContext, emit: Emit) -> None:
+        # Сообщаем окну, что кадр готов; не подтверждаем его раньше времени.
         ctx.view_ticks += 1
         if ctx.snapshot is None:
             raise RuntimeError("Перед отрисовкой View должен получить снимок")
         s = ctx.snapshot
-        emits[self.render_data](
+        emit(
             MatrixPresentation(
                 s.original, s.closure, s.intermediate, s.row, s.column,
                 s.checked, s.added, s.controller_ticks, ctx.view_ticks, s.finished,
             )
         )
-        emits[self.draw_completed]()
+
+    @action(emit=draw_completed)
+    def acknowledge_frame(self, ctx: WarshallViewContext, emit: Emit) -> None:
+        # Сюда попадаем после того, как UI выдержал задержку (или сразу в headless).
+        emit()
 
     @action(emit=allow_restart)
     def present_restart_ready(self, ctx: WarshallViewContext, emit: Emit) -> None:
@@ -126,7 +135,11 @@ class WarshallView(ViewAutomaton[WarshallViewContext]):
         source=active, event=draw, actions=(remember,), target=painting,
     )
     on_tick = transition(
-        source=painting, event=tick, actions=(display_and_ack,), target=active,
+        source=painting, event=tick, actions=(display_frame,), target=awaiting_frame,
+    )
+    on_frame_presented = transition(
+        source=awaiting_frame, event=frame_presented,
+        actions=(acknowledge_frame,), target=active,
     )
 
 

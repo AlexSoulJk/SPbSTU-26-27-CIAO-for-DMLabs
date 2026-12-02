@@ -90,9 +90,9 @@ class WarshallController(ControllerAutomaton[WarshallContext]):
     def final_frame(self, ctx: WarshallContext) -> bool:
         return ctx.finished
 
-    @guard(text="автоматическое выполнение")
-    def automatic(self, ctx: WarshallContext) -> bool:
-        return ctx.mode is RunMode.AUTOMATIC
+    @guard(text="автоматическое выполнение, не финал")
+	def automatic(self, ctx: WarshallContext) -> bool:
+    	return not ctx.finished and ctx.mode is RunMode.AUTOMATIC
 
     @action
     def initialize(self, ctx: WarshallContext, request: StartInput) -> None:

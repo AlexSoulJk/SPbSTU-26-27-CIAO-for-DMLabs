@@ -122,15 +122,21 @@ class WarshallView(ViewAutomaton[ViewContext]):
 
     @staticmethod
     def _busy_controls(ctx: ViewContext) -> ControlsPresentation:
-        return ControlsPresentation(init_enabled=False, next_enabled=False)
+        return ControlsPresentation(
+            init_enabled=False, next_enabled=False, inputs_enabled=False
+        )
 
     @staticmethod
     def _ready_controls(ctx: ViewContext) -> ControlsPresentation:
-        return ControlsPresentation(init_enabled=True, next_enabled=True)
+        return ControlsPresentation(
+            init_enabled=True, next_enabled=True, inputs_enabled=False
+        )
 
     @staticmethod
     def _completed_controls(ctx: ViewContext) -> ControlsPresentation:
-        return ControlsPresentation(init_enabled=True, next_enabled=False)
+        return ControlsPresentation(
+            init_enabled=True, next_enabled=False, inputs_enabled=True
+        )
 
     @action(emits=(start, render_data, render_controls, render_status))
     def publish_start(

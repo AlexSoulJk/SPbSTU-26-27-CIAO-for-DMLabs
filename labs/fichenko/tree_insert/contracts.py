@@ -50,10 +50,11 @@ class DataPresentation:
 
 @dataclass(frozen=True, slots=True)
 class ControlsPresentation:
-    """Доступность кнопок «Загрузить» и «Шаг»."""
+    """Доступность кнопок «Загрузить» и «Шаг» и полей исходных данных с режимом."""
 
     init_enabled: bool
     next_enabled: bool
+    inputs_enabled: bool
 
 
 @dataclass(frozen=True, slots=True)

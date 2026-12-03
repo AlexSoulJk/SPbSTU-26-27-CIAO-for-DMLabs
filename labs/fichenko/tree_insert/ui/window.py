@@ -54,7 +54,9 @@ _DEFAULT_ROOT = _DEFAULT_TREE[0]
 _INITIAL_DATA = DataPresentation(
     _DEFAULT_TREE, parse_key(EXAMPLE_KEY), _DEFAULT_ROOT, None, frozenset({_DEFAULT_ROOT})
 )
-_INITIAL_CONTROLS = ControlsPresentation(init_enabled=True, next_enabled=False)
+_INITIAL_CONTROLS = ControlsPresentation(
+    init_enabled=True, next_enabled=False, inputs_enabled=True
+)
 _INITIAL_STATUS = StatusPresentation(
     "Введите дерево и ключ a, выберите режим "
     "и нажмите «Загрузить»"
@@ -189,10 +191,13 @@ class TreeWindow(ttk.Frame, BaseWindow):
         side = ttk.Frame(box)
         side.pack(side="left", padx=6, pady=6, anchor="n")
         self._mode = tk.StringVar(value=CalculationMode.STEP_BY_STEP.value)
+        self._mode_buttons: list[ttk.Radiobutton] = []
         for mode, label in _MODE_LABELS.items():
-            ttk.Radiobutton(
+            button = ttk.Radiobutton(
                 side, text=label, value=mode.value, variable=self._mode
-            ).pack(anchor="w")
+            )
+            button.pack(anchor="w")
+            self._mode_buttons.append(button)
         self.init_button = ttk.Button(side, text="Загрузить / начать заново")
         self.init_button.pack(anchor="w", pady=6)
         ttk.Label(
@@ -253,6 +258,12 @@ class TreeWindow(ttk.Frame, BaseWindow):
     def render_controls(self, presentation: ControlsPresentation) -> None:
         self._set_button(self.init_button, presentation.init_enabled)
         self._set_button(self.next_button, presentation.next_enabled)
+        for entry in (self._keys_entry, self._key_entry):
+            entry.configure(
+                state="normal" if presentation.inputs_enabled else "disabled"
+            )
+        for button in self._mode_buttons:
+            self._set_button(button, presentation.inputs_enabled)
 
     def render_status(self, presentation: StatusPresentation) -> None:
         self._status.configure(text=presentation.text)
@@ -261,7 +272,7 @@ class TreeWindow(ttk.Frame, BaseWindow):
         messagebox.showerror(error.title, error.message, parent=self)
 
     @staticmethod
-    def _set_button(button: ttk.Button, enabled: bool) -> None:
+    def _set_button(button: ttk.Widget, enabled: bool) -> None:
         button.state(["!disabled"] if enabled else ["disabled"])
 
 

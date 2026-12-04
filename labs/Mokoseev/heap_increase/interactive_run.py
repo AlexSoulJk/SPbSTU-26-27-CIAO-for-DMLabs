@@ -10,8 +10,8 @@ if __package__ in {None, ""}:
 from ciao import FactoryPayloadSource, Runtime
 from ciao.visualization.tkinter_connection import TkConnection
 
-from examples.heap_increase import HeapView, Sample, StartInput, build_sample
-from examples.heap_increase.ui import MaxHeapWindow
+from labs.Mokoseev.heap_increase import HeapView, Sample, StartInput, build_sample
+from labs.Mokoseev.heap_increase.ui import MaxHeapWindow
 
 
 def _bind_window(

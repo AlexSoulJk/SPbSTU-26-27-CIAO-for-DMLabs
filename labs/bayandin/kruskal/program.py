@@ -13,7 +13,7 @@ class KruskalApp:
     ctrl: AutomatonObject
     view: AutomatonObject
 
-
+"""Собирает объекты Controller и View и настраивает связи между ними."""
 def build_program() -> KruskalApp:
     ctrl = AutomatonObject("controller", KruskalController, KruskalCtx())
     view = AutomatonObject("view", KruskalView, ViewCtx())

@@ -13,7 +13,7 @@ class KMapApp:
     ctrl: AutomatonObject
     view: AutomatonObject
 
-
+"""Собирает объекты Controller и View и настраивает связи между ними."""
 def build_program() -> KMapApp:
     ctrl = AutomatonObject("controller", KMapController, KMapCtx())
     view = AutomatonObject("view", KMapView, ViewCtx())

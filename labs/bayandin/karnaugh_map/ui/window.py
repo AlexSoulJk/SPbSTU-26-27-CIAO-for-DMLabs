@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
+
+from ciao.visualization.tkinter_connection import BaseWindow, UIErrorInfo
 
 from ..contracts import KMapInput, UiButtons, UiData, UiStatus
 
 
-class KMapWindow(ttk.Frame):
+class KMapWindow(ttk.Frame, BaseWindow):
     def __init__(self, master: tk.Misc) -> None:
         super().__init__(master, padding=10)
         self.columnconfigure(0, weight=1)
@@ -145,5 +147,10 @@ class KMapWindow(ttk.Frame):
     def show_status(self, st: UiStatus) -> None:
         self.v_status.set(st.text)
 
+    def show_error(self, error: UIErrorInfo) -> None:
+        """Показывает сообщение об ошибке в статусе и всплывающем окне."""
+        msg = getattr(error, "message", str(error))
+        self.v_status.set(f"Ошибка: {msg}")
+        messagebox.showerror("Ошибка", msg)
 
 __all__ = ["KMapWindow"]

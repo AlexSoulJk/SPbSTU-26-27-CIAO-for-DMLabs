@@ -3,18 +3,33 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
+
+from ciao.visualization.tkinter_connection import BaseWindow, UIErrorInfo
 
 from ..contracts import ControlsPresentation, DataPresentation, StatusPresentation
 
 
 def _fmt_set(subset: tuple[int, ...] | None) -> str:
+    """Форматирует одно подмножество в строку вида {1, 2} или ∅."""
     if subset is None:
         return "—"
     return "∅" if not subset else "{" + ", ".join(map(str, subset)) + "}"
 
 
-class SubsetsWindow(ttk.Frame):
+def format_subsets(subsets: tuple[tuple[int, ...], ...], per_line: int = 5) -> str:
+    """Форматирует последовательность подмножеств с переносом строки каждые per_line элементов."""
+    if not subsets:
+        return "—"
+    formatted = [_fmt_set(s) for s in subsets]
+    lines = [
+        ", ".join(formatted[i : i + per_line])
+        for i in range(0, len(formatted), per_line)
+    ]
+    return "\n".join(lines)
+
+
+class SubsetsWindow(ttk.Frame, BaseWindow):
     """Окно визуализации без прямого доступа к Runtime."""
 
     def __init__(self, master: tk.Misc) -> None:
@@ -77,10 +92,8 @@ class SubsetsWindow(ttk.Frame):
         self.extracted_var.set(f"Извлечено S: {_fmt_set(presentation.extracted)}")
         self.current_var.set(f"Сгенерировано: {_fmt_set(presentation.current_subset)}")
 
-        queue_str = "[" + ", ".join(_fmt_set(s) for s in presentation.queue) + "]"
-        history_str = ", ".join(_fmt_set(s) for s in presentation.history)
-        self._set_text(self.queue_text, queue_str)
-        self._set_text(self.history_text, history_str)
+        self._set_text(self.queue_text, format_subsets(presentation.queue))
+        self._set_text(self.history_text, format_subsets(presentation.history))
 
     def render_controls(self, presentation: ControlsPresentation) -> None:
         self.start_button.configure(state="normal" if presentation.start_enabled else "disabled")
@@ -90,6 +103,12 @@ class SubsetsWindow(ttk.Frame):
 
     def render_status(self, presentation: StatusPresentation) -> None:
         self.status_var.set(presentation.text)
+
+    def show_error(self, error: UIErrorInfo) -> None:
+        """Показывает сообщение об ошибке в статусе и всплывающем окне."""
+        msg = getattr(error, "message", str(error))
+        self.status_var.set(f"Ошибка: {msg}")
+        messagebox.showerror("Ошибка", msg)
 
 
 __all__ = ["SubsetsWindow"]

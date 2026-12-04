@@ -13,7 +13,7 @@ from ciao.visualization.tkinter_connection import TkConnection
 from labs.bayandin.karnaugh_map import KMapApp, KMapInput, KMapView, build_program
 from labs.bayandin.karnaugh_map.ui import KMapWindow
 
-
+"""Связывает события виджетов Tkinter с командами View-автомата через TkConnection."""
 def bind_ui(root: tk.Misc, rt: Runtime, app: KMapApp, win: KMapWindow) -> TkConnection:
     conn = TkConnection(root, rt, win)
     conn.bind_event(

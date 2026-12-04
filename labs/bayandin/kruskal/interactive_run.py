@@ -15,6 +15,7 @@ from labs.bayandin.kruskal.ui import KruskalWindow
 
 
 def bind_ui(root: tk.Misc, rt: Runtime, app: KruskalApp, win: KruskalWindow) -> TkConnection:
+    """Связывает события виджетов Tkinter с командами View-автомата через TkConnection."""
     conn = TkConnection(root, rt, win)
     conn.bind_event(
         win.btn_start,

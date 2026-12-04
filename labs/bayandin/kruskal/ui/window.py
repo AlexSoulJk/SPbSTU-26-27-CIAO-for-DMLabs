@@ -3,6 +3,8 @@ from __future__ import annotations
 import math
 import tkinter as tk
 from tkinter import ttk
+from tkinter import messagebox, ttk
+from ciao.visualization.tkinter_connection import BaseWindow, UIErrorInfo
 
 from ..contracts import Edge, GraphData, Res, UiButtons, UiData, UiStatus
 
@@ -22,7 +24,7 @@ DEFAULT_GRAPH = (
 )
 
 
-class KruskalWindow(ttk.Frame):
+class KruskalWindow(ttk.Frame, BaseWindow):
     def __init__(self, master: tk.Misc) -> None:
         super().__init__(master, padding=10)
         self.columnconfigure(1, weight=1)
@@ -82,20 +84,43 @@ class KruskalWindow(ttk.Frame):
         )
 
     def read_graph(self) -> GraphData:
-        raw = self.txt_in.get("1.0", "end").strip()
+        raw = self.txt_in.get("1.0", "end")
         edges: list[Edge] = []
         max_v = 0
-        for line in raw.splitlines():
-            parts = line.split()
-            if len(parts) != 3:
+
+        for line_num, line in enumerate(raw.splitlines(), start=1):
+            text = line.strip()
+            if not text:
                 continue
+
+            parts = text.split()
+            if len(parts) != 3:
+                raise ValueError(
+                    f"Строка {line_num}: нужно 3 числа (u v w), получено {len(parts)}."
+                )
+
             try:
                 u, v, w = int(parts[0]), int(parts[1]), int(parts[2])
-            except ValueError:
-                continue
-            if u > 0 and v > 0 and u != v:
-                edges.append(Edge(u=u, v=v, w=w))
-                max_v = max(max_v, u, v)
+            except ValueError as exc:
+                raise ValueError(
+                    f"Строка {line_num}: вершины и вес должны быть целыми числами."
+                ) from exc
+
+            if u <= 0 or v <= 0:
+                raise ValueError(
+                    f"Строка {line_num}: номера вершин должны быть больше 0."
+                )
+            if u == v:
+                raise ValueError(
+                    f"Строка {line_num}: петля ({u}, {v}) не допускается."
+                )
+
+            edges.append(Edge(u=u, v=v, w=w))
+            max_v = max(max_v, u, v)
+
+        if not edges:
+            raise ValueError("Список рёбер пуст. Введите хотя бы одно ребро.")
+
         return GraphData(p=max_v, edges=tuple(edges))
 
     def _draw_graph(self, data: UiData) -> None:
@@ -187,6 +212,12 @@ class KruskalWindow(ttk.Frame):
 
     def show_status(self, st: UiStatus) -> None:
         self.v_status.set(st.text)
+
+    def show_error(self, error: UIErrorInfo) -> None:
+        """Показывает сообщение об ошибке в статусе и всплывающем окне."""
+        msg = getattr(error, "message", str(error))
+        self.v_status.set(f"Ошибка: {msg}")
+        messagebox.showerror("Ошибка", msg)
 
 
 __all__ = ["KruskalWindow"]

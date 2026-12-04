@@ -18,10 +18,10 @@ from ..contracts import KMapInput, Phase, Snap
 
 
 def gray_code(x: int, bits: int) -> str:
+    "Вычисляет зеркальный код Грея для числа x в виде строки длиной bits."
     if bits <= 0:
         return ""
     return format(x ^ (x >> 1), f"0{bits}b")
-
 
 @dataclass
 class KMapCtx(AutomatonContext):

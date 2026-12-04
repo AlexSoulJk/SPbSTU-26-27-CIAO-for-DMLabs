@@ -27,6 +27,8 @@ COLUMNS = (
     ("result", "Результат", 200),
 )
 
+_ALLOWED_VALUES = frozenset({0, 1})
+
 
 @dataclass(frozen=True, slots=True)
 class _InitialWindowConfig:
@@ -226,6 +228,20 @@ class BfCalcWindow(ttk.Frame, BaseWindow):
                 raise ValueError(
                     f"Строка {number} содержит {len(row)} элементов, а в x их {len(x)}"
                 )
+
+        problems: list[str] = []
+        for number, row in enumerate(rows, start=1):
+            for column, value in enumerate(row, start=1):
+                if value not in _ALLOWED_VALUES:
+                    problems.append(f"f[{number}, {column}] = {value}")
+        for column, value in enumerate(x, start=1):
+            if value not in _ALLOWED_VALUES:
+                problems.append(f"x[{column}] = {value}")
+        if problems:
+            raise ValueError(
+                "Допустимы только значения 0 и 1. Недопустимые элементы:\n"
+                + "\n".join(problems)
+            )
 
         return StartInput(rows=rows, x=x, mode=CalculationMode(self._mode.get()))
 

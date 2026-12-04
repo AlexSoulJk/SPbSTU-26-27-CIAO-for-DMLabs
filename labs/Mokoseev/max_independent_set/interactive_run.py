@@ -10,8 +10,8 @@ if __package__ in {None, ""}:
 from ciao import FactoryPayloadSource, Runtime
 from ciao.visualization.tkinter_connection import TkConnection
 
-from examples.max_independent_set import MaxSetView, Sample, StartInput, build_sample
-from examples.max_independent_set.ui import MaxSetWindow
+from labs.Mokoseev.max_independent_set import MaxSetView, Sample, StartInput, build_sample
+from labs.Mokoseev.max_independent_set.ui import MaxSetWindow
 
 
 def _bind_window(

@@ -180,23 +180,60 @@ class MaxSetWindow(ttk.Frame, BaseWindow):
         self.render_status(config.status)
 
     def read_start_input(self) -> StartInput:
-
-        n = int(self._n.get())
-        if not 0 <= n <= MAX_VERTICES:
-            raise ValueError(f"n должно быть от 0 до {MAX_VERTICES}")
-
-        edges: set[tuple[int, int]] = set()
-        for a, b in re.findall(r"(\d+)\s*-\s*(\d+)", self._edges.get()):
-            a, b = int(a), int(b)
-            if a == b or a >= n or b >= n:
-                raise ValueError(f"Некорректное ребро {a}-{b} при n = {n}")
-            edges.add((min(a, b), max(a, b)))
-
+        n = self._read_n()
+        edges = self._read_edges(n)
         return StartInput(
             n=n,
-            edges=tuple(sorted(edges)),
+            edges=edges,
             mode=CalculationMode(self._mode.get()),
         )
+
+    def _read_n(self) -> int:
+        text = self._n.get().strip()
+        try:
+            n = int(text)
+        except ValueError:
+            raise ValueError(
+                f"n должно быть целым числом, получено: «{text}»"
+            ) from None
+        if not 0 <= n <= MAX_VERTICES:
+            raise ValueError(f"n должно быть от 0 до {MAX_VERTICES}, получено: {n}")
+        return n
+
+    def _read_edges(self, n: int) -> tuple[tuple[int, int], ...]:
+
+        text = self._edges.get().strip()
+        if not text:
+            return ()
+
+        edges: set[tuple[int, int]] = set()
+        problems: list[str] = []
+        for position, token in enumerate(re.split(r"[,;]", text), start=1):
+            token = token.strip()
+            if not token:
+                problems.append(f"фрагмент {position}: пустой (лишняя запятая)")
+                continue
+            match = _EDGE_RE.fullmatch(token)
+            if match is None:
+                problems.append(
+                    f"фрагмент {position}: «{token}» не похож на ребро вида a-b"
+                )
+                continue
+            a, b = int(match[1]), int(match[2])
+            if a == b:
+                problems.append(f"ребро {a}-{b}: петли не допускаются")
+            elif a >= n or b >= n:
+                problems.append(
+                    f"ребро {a}-{b}: вершины должны быть от 0 до {n - 1}"
+                    if n > 0
+                    else f"ребро {a}-{b}: при n = 0 рёбер быть не может"
+                )
+            else:
+                edges.add((min(a, b), max(a, b)))
+
+        if problems:
+            raise ValueError("Некорректный ввод рёбер:\n" + "\n".join(problems))
+        return tuple(sorted(edges))
 
     def render_data(self, presentation: DataPresentation) -> None:
         self._data_control.render(presentation)

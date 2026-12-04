@@ -10,8 +10,8 @@ if __package__ in {None, ""}:
 from ciao import FactoryPayloadSource, Runtime
 from ciao.visualization.tkinter_connection import TkConnection
 
-from examples.bf_calculating import BfCalcView, Sample, StartInput, build_sample
-from examples.bf_calculating.ui import BfCalcWindow
+from labs.Mokoseev.bf_calculating import BfCalcView, Sample, StartInput, build_sample
+from labs.Mokoseev.bf_calculating.ui import BfCalcWindow
 
 
 def _bind_window(

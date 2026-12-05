@@ -10,3 +10,7 @@ dist/
 node_modules/
 AGENTS.md
 /examples/schemas
+/.vs
+/labs/dejsner/independent_set/independent_set_tkinter.mp4
+/labs/dejsner/dejkstra/dejkstra.mp4
+/labs/dejsner/binary_code/binary_code.mp4

@@ -29,6 +29,7 @@ COLUMNS = (
     ("X", "X", 130),
 )
 
+_EDGE_RE = re.compile(r"(\d+)\s*-\s*(\d+)")
 
 @dataclass(frozen=True, slots=True)
 class _InitialWindowConfig:

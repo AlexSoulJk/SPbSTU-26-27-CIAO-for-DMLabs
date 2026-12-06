@@ -1,4 +1,4 @@
-"""Tkinter-окно для визуализации алгоритма Сортировка пузырьком."""
+"""Tkinter-окно для визуализации алгоритма «Сортировка пузырьком»."""
 
 from __future__ import annotations
 
@@ -7,7 +7,12 @@ from tkinter import messagebox, ttk
 
 from ciao.visualization import BaseWindow, UIErrorInfo
 
-from ..contracts import BubbleSnapshot, ControlsPresentation, StartInput
+from ..contracts import (
+    BubbleSnapshot,
+    CalculationMode,
+    ControlsPresentation,
+    StartInput,
+)
 
 
 class BubbleWindow(ttk.Frame, BaseWindow):
@@ -16,16 +21,36 @@ class BubbleWindow(ttk.Frame, BaseWindow):
     def __init__(self, master: tk.Misc) -> None:
         super().__init__(master, padding=12)
         self.columnconfigure(0, weight=1)
-        self.rowconfigure(3, weight=1)
+        self.rowconfigure(4, weight=1)
 
         inputs = ttk.Frame(self)
         inputs.grid(row=0, column=0, sticky="ew")
         ttk.Label(inputs, text="Массив (через запятую или пробел):").grid(row=0, column=0, sticky="w")
         self._array_var = tk.StringVar(self, value="7, 3, 9, 1, 5, 2, 8, 4")
-        ttk.Entry(inputs, textvariable=self._array_var, width=42).grid(row=0, column=1, padx=8, sticky="ew")
+        self.array_entry = ttk.Entry(inputs, textvariable=self._array_var, width=42)
+        self.array_entry.grid(row=0, column=1, padx=8, sticky="ew")
+
+        mode_frame = ttk.Frame(self)
+        mode_frame.grid(row=1, column=0, sticky="w", pady=(6, 0))
+        ttk.Label(mode_frame, text="Режим:").grid(row=0, column=0, padx=(0, 6))
+        self._mode_var = tk.StringVar(self, value=CalculationMode.STEP_BY_STEP.value)
+        self.step_radio = ttk.Radiobutton(
+            mode_frame,
+            text="По шагам",
+            variable=self._mode_var,
+            value=CalculationMode.STEP_BY_STEP.value,
+        )
+        self.step_radio.grid(row=0, column=1, padx=(0, 8))
+        self.auto_radio = ttk.Radiobutton(
+            mode_frame,
+            text="До конца",
+            variable=self._mode_var,
+            value=CalculationMode.RUN_TO_COMPLETION.value,
+        )
+        self.auto_radio.grid(row=0, column=2)
 
         actions = ttk.Frame(self)
-        actions.grid(row=1, column=0, sticky="w", pady=8)
+        actions.grid(row=2, column=0, sticky="w", pady=8)
         self.start_button = ttk.Button(actions, text="Начать")
         self.start_button.grid(row=0, column=0, padx=(0, 8))
         self.next_button = ttk.Button(actions, text="Следующий шаг", state="disabled")
@@ -34,16 +59,16 @@ class BubbleWindow(ttk.Frame, BaseWindow):
         self.reset_button.grid(row=0, column=2)
 
         self.status = ttk.Label(self, text="Введите массив и нажмите «Начать»")
-        self.status.grid(row=2, column=0, sticky="w", pady=(0, 6))
+        self.status.grid(row=3, column=0, sticky="w", pady=(0, 6))
 
         self.canvas = tk.Canvas(self, width=600, height=340, background="white")
-        self.canvas.grid(row=3, column=0, sticky="nsew")
+        self.canvas.grid(row=4, column=0, sticky="nsew")
         self.reset()
 
     def reset(self) -> None:
         self.canvas.delete("all")
         self.status.configure(text="Введите массив и нажмите «Начать»")
-        self.render_controls(ControlsPresentation(True, False))
+        self.render_controls(ControlsPresentation(True, False, True, True))
 
     def read_start_input(self) -> StartInput:
         raw = self._array_var.get().replace(",", " ").split()
@@ -55,15 +80,22 @@ class BubbleWindow(ttk.Frame, BaseWindow):
             raise ValueError("Массив должен состоять из целых чисел") from error
         if len(values) > 25:
             raise ValueError("Допускается не более 25 элементов")
-        return StartInput(values)
+        return StartInput(values, CalculationMode(self._mode_var.get()))
 
     def render_controls(self, controls: ControlsPresentation) -> None:
         self.start_button.configure(state="normal" if controls.start_enabled else "disabled")
         self.next_button.configure(state="normal" if controls.next_enabled else "disabled")
+        self.array_entry.configure(state="normal" if controls.inputs_enabled else "disabled")
+        mode_state = "normal" if controls.mode_enabled else "disabled"
+        self.step_radio.configure(state=mode_state)
+        self.auto_radio.configure(state=mode_state)
 
     def render_status(self, snapshot: BubbleSnapshot) -> None:
         if snapshot.finished:
-            self.status.configure(text=f"Сортировка завершена: {list(snapshot.values)}")
+            self.status.configure(
+                text=f"Вычисление завершено: {list(snapshot.values)}. "
+                "Для нового запуска нажмите «Сброс»."
+            )
             return
         assert snapshot.compared_pair is not None
         left, right = snapshot.compared_pair

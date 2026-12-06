@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True)
 class Graph:
+    """Неориентированный граф с компактным массивом смежности."""
     p: int
     edges: tuple[tuple[int, int], ...]
     adj: tuple[int, ...]
@@ -13,6 +14,7 @@ class Graph:
 
     @classmethod
     def from_edges(cls, p: int, edges: tuple[tuple[int, int], ...]) -> Graph:
+        """Проверяет простой граф и строит упорядоченные списки соседей."""
         if type(p) is not int or not 1 <= p <= 30:
             raise ValueError("Количество вершин должно быть целым числом от 1 до 30")
         neighbors: list[list[int]] = [[] for _ in range(p + 1)]

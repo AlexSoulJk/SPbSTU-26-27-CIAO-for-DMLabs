@@ -1,4 +1,4 @@
-"""Typed messages shared by CIAO automata and the Tkinter Window."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -8,18 +8,21 @@ Matrix = tuple[tuple[int, ...], ...]
 
 
 class RunMode(str, Enum):
+    """Режим выполнения: ручной шаг или автоматическое продолжение."""
     STEP = "step"
     AUTOMATIC = "automatic"
 
 
 @dataclass(frozen=True, slots=True)
 class StartInput:
+    """Проверенные исходные параметры запуска автоматной программы."""
     matrix: Matrix
     mode: RunMode = RunMode.STEP
 
 
 @dataclass(frozen=True, slots=True)
 class WarshallSnapshot:
+    """Снимок текущей матрицы замыкания и счётчиков Уоршалла."""
     original: Matrix
     closure: Matrix
     intermediate: int | None
@@ -33,6 +36,7 @@ class WarshallSnapshot:
 
 @dataclass(frozen=True, slots=True)
 class MatrixPresentation:
+    """Данные для отрисовки обеих матриц и статистики вычислений."""
     original: Matrix
     closure: Matrix
     intermediate: int | None
@@ -46,6 +50,7 @@ class MatrixPresentation:
 
 
 def parse_matrix(text: str) -> Matrix:
+    """Проверяет квадратную бинарную матрицу для алгоритма Уоршалла."""
     rows = [line.split() for line in text.splitlines() if line.strip()]
     if not rows:
         raise ValueError("Введите непустую квадратную матрицу")
@@ -60,4 +65,5 @@ def parse_matrix(text: str) -> Matrix:
 
 
 def expected_ticks(n: int) -> tuple[int, int]:
+    """Вычисляет ожидаемые счётчики tick по размерам задачи."""
     return n**3 + 2 * n**2 + 2 * n + 1, n**3 + 1

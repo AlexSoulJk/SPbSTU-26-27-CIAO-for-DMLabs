@@ -13,6 +13,7 @@ from .ui.window import WarshallWindow
 
 
 def main() -> None:
+    """Создаёт Runtime и запускает приложение или контрольный пример."""
     built = build_program()
     runtime = Runtime(built.program)
     root = tk.Tk()
@@ -29,10 +30,12 @@ def main() -> None:
     connection.bind_event(window.next_button, (built.view, WarshallView.next_clicked))
     def show_frame(presentation: MatrixPresentation) -> None:
         # Window видит только типизированные presentation-команды, не Runtime.
+        """Передаёт кадр окну и планирует подтверждение после выбранной задержки."""
         window.render_data(presentation)
         # CIAO ждёт реального подтверждения кадра, а не мгновенного ACK.
         # Все вызовы выполняются в главном потоке Tk, без sleep().
         def acknowledge_frame() -> None:
+            """Подтверждает кадр Controller только после ответа окна."""
             if root.winfo_exists():
                 runtime.send(built.view, WarshallView.frame_presented)
 

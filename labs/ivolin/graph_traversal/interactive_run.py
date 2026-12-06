@@ -10,6 +10,7 @@ from .ui.window import TraversalWindow
 
 
 def main() -> None:
+    """Запускает демонстрацию алгоритма."""
     sample = build_program()
     runtime = Runtime(sample.program)
     root = tk.Tk()
@@ -24,6 +25,7 @@ def main() -> None:
     connection.bind_event(window.next_button, (sample.view, TraversalView.next_clicked))
 
     def show_frame(data: TraversalPresentation) -> None:
+        """Показывает промежуточный кадр и подтверждает его после выбранной задержки."""
         window.render_data(data)
         root.after(window.frame_delay_ms(),
                    lambda: runtime.send(sample.view, TraversalView.frame_presented) if root.winfo_exists() else None)

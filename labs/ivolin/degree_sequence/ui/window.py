@@ -23,9 +23,12 @@ REASONS = {
 
 
 class DegreeWindow(ttk.Frame, BaseWindow):
+    """Окно критерия степенной последовательности с блокировкой параметров запуска."""
     def __init__(self, master: tk.Misc) -> None:
+        """Инициализирует объект, не запуская вычислительный Runtime."""
         super().__init__(master, padding=12)
         self._running_mode = RunMode.STEP
+        self._inputs_locked = False
         self._mode = tk.StringVar(value=RunMode.STEP.value)
         self._frame_ms = tk.IntVar(value=280)
         self._example = tk.StringVar(value="Графическая (из отчёта)")
@@ -33,6 +36,7 @@ class DegreeWindow(ttk.Frame, BaseWindow):
         self._build()
 
     def _build(self) -> None:
+        """Создаёт элементы окна и запоминает управляющие виджеты."""
         self.columnconfigure(0, weight=1)
         self.rowconfigure(3, weight=1)
         ttk.Label(self, text="Критерий степенной последовательности — CIAO",
@@ -52,10 +56,11 @@ class DegreeWindow(ttk.Frame, BaseWindow):
         self.examples.bind("<<ComboboxSelected>>", lambda _e: self._load_example())
         mode = ttk.Frame(top)
         mode.pack(side="left", padx=(0, 13))
-        ttk.Radiobutton(mode, text="Пошагово", variable=self._mode,
-                        value=RunMode.STEP.value).pack(anchor="w")
-        ttk.Radiobutton(mode, text="Автоматически", variable=self._mode,
-                        value=RunMode.AUTOMATIC.value).pack(anchor="w")
+        self.mode_buttons: list[ttk.Radiobutton] = []
+        for value, label in ((RunMode.STEP, "Пошагово"), (RunMode.AUTOMATIC, "Автоматически")):
+            radio = ttk.Radiobutton(mode, text=label, variable=self._mode, value=value.value)
+            radio.pack(anchor="w")
+            self.mode_buttons.append(radio)
         buttons = ttk.Frame(top)
         buttons.pack(side="left", fill="x", expand=True)
         self.start_button = ttk.Button(buttons, text="Применить / построить")
@@ -104,12 +109,30 @@ class DegreeWindow(ttk.Frame, BaseWindow):
         self.status.grid(row=4, column=0, sticky="ew", pady=(8, 0))
 
     def _load_example(self) -> None:
+        """Подставляет контрольный набор, только когда редактирование разрешено."""
+        if self._inputs_locked:
+            return
         self.degrees.delete(0, "end")
         self.degrees.insert(0, EXAMPLES[self._example.get()])
 
+    def _set_inputs_locked(self, locked: bool) -> None:
+        """Запрещает редактирование степени, режима и примера до завершения.
+
+        Ползунок скорости не трогаем: задержка читается заново перед каждым кадром.
+        Пауза между ручными шагами не означает завершение вычисления.
+        """
+        self._inputs_locked = locked
+        self.degrees.state(["disabled" if locked else "!disabled"])
+        for radio in self.mode_buttons:
+            radio.state(["disabled" if locked else "!disabled"])
+        self.examples.configure(state="disabled" if locked else "readonly")
+
     def read_start_input(self) -> StartInput:
+        # Сначала проверка ввода. При ValueError элементы остаются доступными.
+        """Проверяет ввод до запуска и блокирует его до завершения алгоритма."""
         request = StartInput(parse_degrees(self.degrees.get()), RunMode(self._mode.get()))
         self._running_mode = request.mode
+        self._set_inputs_locked(True)
         self._last = None
         self.start_button.configure(text="Применить / построить")
         self.start_button.state(["disabled"])
@@ -119,9 +142,11 @@ class DegreeWindow(ttk.Frame, BaseWindow):
         return request
 
     def frame_delay_ms(self) -> int:
+        """Возвращает текущую задержку показа кадра; в ручном режиме нуль."""
         return self._frame_ms.get() if self._running_mode is RunMode.AUTOMATIC else 0
 
     def render_data(self, presentation: DegreePresentation) -> None:
+        """Выдаёт типизированную команду для обновления графического окна."""
         self._last = presentation
         s = presentation.snapshot
         p = len(s.original)
@@ -159,6 +184,7 @@ class DegreeWindow(ttk.Frame, BaseWindow):
         self.next_button.state(["disabled"])
 
     def _draw_list(self) -> None:
+        """Рисует двусвязный список с актуальными остаточными степенями."""
         if self._last is None:
             return
         s = self._last.snapshot
@@ -185,6 +211,7 @@ class DegreeWindow(ttk.Frame, BaseWindow):
         canvas.configure(scrollregion=(0, 0, max(canvas.winfo_width(), x0+len(s.remaining)*(width+gap)), 100))
 
     def _draw_graph(self) -> None:
+        """Рисует накопленные рёбра между исходными вершинами."""
         if self._last is None:
             return
         s = self._last.snapshot
@@ -206,11 +233,15 @@ class DegreeWindow(ttk.Frame, BaseWindow):
                           font=("TkDefaultFont",max(10,int(.66*rad)),"bold"))
 
     def allow_restart(self) -> None:
+        """Разблокирует параметры лишь после финального сигнала CIAO Controller."""
+        self._set_inputs_locked(False)
         self.start_button.configure(text="Запустить заново")
         self.start_button.state(["!disabled"])
 
     def allow_step(self) -> None:
+        """Разрешает следующий ручной шаг, не снимая блокировку входных данных."""
         self.next_button.state(["!disabled"])
 
     def show_error(self, error: UIErrorInfo) -> None:
+        """Показывает сообщение об ошибке пользователю через диалог Tkinter."""
         messagebox.showerror(error.title, error.message, parent=self)

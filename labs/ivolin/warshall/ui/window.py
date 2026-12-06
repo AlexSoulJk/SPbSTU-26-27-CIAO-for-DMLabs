@@ -1,4 +1,4 @@
-"""Tkinter-only Window. Receives typed presentation; never accesses CIAO Runtime."""
+"""Tkinter-only Window."""
 from __future__ import annotations
 
 import tkinter as tk
@@ -10,11 +10,14 @@ from ..contracts import Matrix, MatrixPresentation, RunMode, StartInput, parse_m
 
 
 class WarshallWindow(ttk.Frame, BaseWindow):
+    """Окно алгоритма Уоршалла: показывает матрицы, не читая Runtime напрямую."""
     def __init__(self, master: tk.Misc) -> None:
+        """Инициализирует объект, не запуская вычислительный Runtime."""
         super().__init__(master, padding=12)
         self.columnconfigure(0, weight=1)
         self._mode = tk.StringVar(value=RunMode.STEP.value)
         self._running_mode = RunMode.STEP
+        self._inputs_locked = False
         self._frame_ms = tk.IntVar(value=230)
         ttk.Label(self, text="Алгоритм Уоршалла — CIAO", font=("TkDefaultFont", 18, "bold")).grid(
             row=0, column=0, sticky="w", pady=(0, 10)
@@ -26,10 +29,11 @@ class WarshallWindow(ttk.Frame, BaseWindow):
         self.input.insert("1.0", "0 1 0\n0 0 1\n0 0 0")
         controls = ttk.Frame(input_box)
         controls.pack(side="left", fill="x", expand=True)
-        ttk.Radiobutton(controls, text="Пошагово", value=RunMode.STEP.value,
-                        variable=self._mode).pack(anchor="w")
-        ttk.Radiobutton(controls, text="Автоматически", value=RunMode.AUTOMATIC.value,
-                        variable=self._mode).pack(anchor="w")
+        self.mode_buttons: list[ttk.Radiobutton] = []
+        for value, label in ((RunMode.STEP, "Пошагово"), (RunMode.AUTOMATIC, "Автоматически")):
+            radio = ttk.Radiobutton(controls, text=label, value=value.value, variable=self._mode)
+            radio.pack(anchor="w")
+            self.mode_buttons.append(radio)
         self.start_button = ttk.Button(controls, text="Применить / построить")
         self.start_button.pack(fill="x", pady=(8, 4))
         self.next_button = ttk.Button(controls, text="Шаг ▶")
@@ -54,16 +58,29 @@ class WarshallWindow(ttk.Frame, BaseWindow):
 
     @staticmethod
     def _matrix_canvas(master: ttk.Frame, title: str, column: int) -> tk.Canvas:
+        """Создаёт панель с холстом для отображения матрицы."""
         panel = ttk.LabelFrame(master, text=title, padding=5)
         panel.grid(row=0, column=column, sticky="nsew", padx=4)
         canvas = tk.Canvas(panel, width=340, height=340, background="white", highlightthickness=0)
         canvas.pack(fill="both", expand=True)
         return canvas
 
+    def _set_inputs_locked(self, locked: bool) -> None:
+        """Блокирует матрицу и режим даже при ожидании ручного шага.
+
+        Скорость остаётся доступной: она определяет задержку каждого нового кадра.
+        """
+        self._inputs_locked = locked
+        self.input.configure(state="disabled" if locked else "normal")
+        for radio in self.mode_buttons:
+            radio.state(["disabled" if locked else "!disabled"])
+
     def read_start_input(self) -> StartInput:
-        # Сначала валидация: при ошибке ввода кнопки не должны блокироваться.
+        """Проверяет матрицу перед запуском и затем фиксирует параметры выполнения."""
+        # Сначала валидация: при ошибке ввода поля должны остаться доступными.
         request = StartInput(parse_matrix(self.input.get("1.0", "end")), RunMode(self._mode.get()))
         self._running_mode = request.mode
+        self._set_inputs_locked(True)
         # Сразу блокируем повторный start, не дожидаясь первого кадра.
         self.start_button.state(["disabled"])
         self.next_button.state(["disabled"])
@@ -76,6 +93,7 @@ class WarshallWindow(ttk.Frame, BaseWindow):
     @staticmethod
     def _render_matrix(canvas: tk.Canvas, values: Matrix, *, original: Matrix,
                        current_cell: tuple[int, int] | None = None) -> None:
+        """Показывает значения ячеек; новые единицы и текущая позиция выделены."""
         canvas.delete("all")
         n = len(values)
         side = 285
@@ -100,6 +118,7 @@ class WarshallWindow(ttk.Frame, BaseWindow):
                                    font=("TkDefaultFont", 14, "bold"))
 
     def render_data(self, presentation: MatrixPresentation) -> None:
+        """Выдаёт типизированную команду для обновления графического окна."""
         self._render_matrix(self.original, presentation.original, original=presentation.original)
         cell = None
         if presentation.row is not None and presentation.column is not None:
@@ -115,13 +134,13 @@ class WarshallWindow(ttk.Frame, BaseWindow):
         )
         self.status.configure(text="Транзитивное замыкание построено" if presentation.finished
                               else "Шаг выполнен — матрица обновлена")
-        # Здесь НЕЛЬЗЯ разрешать нажатия: финальный кадр уже отображён,
-        # но событие draw_completed ещё может ожидать обработки Runtime.
+        # Здесь запрещены нажатия, финальный кадр уже отображён
         self.start_button.state(["disabled"])
         self.next_button.state(["disabled"])
 
     def allow_restart(self) -> None:
-        """Вызвано View после подтверждённого перехода Controller в completed."""
+        """Разблокирует ввод лишь после подтверждённого завершения Controller."""
+        self._set_inputs_locked(False)
         self.start_button.state(["!disabled"])
 
     def allow_step(self) -> None:
@@ -129,4 +148,5 @@ class WarshallWindow(ttk.Frame, BaseWindow):
         self.next_button.state(["!disabled"])
 
     def show_error(self, error: UIErrorInfo) -> None:
+        """Показывает сообщение об ошибке пользователю через диалог Tkinter."""
         messagebox.showerror(error.title, error.message, parent=self)

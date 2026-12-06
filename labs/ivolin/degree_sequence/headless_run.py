@@ -1,4 +1,4 @@
-"""Выполняет CIAO Runtime, не использует legacy build_history()."""
+"""Выполняет CIAO Runtime."""
 from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
@@ -10,6 +10,7 @@ from .program import build_program
 
 @dataclass(frozen=True)
 class Result:
+    """Итог головного запуска алгоритма и измеренные счётчики."""
     original: tuple[int, ...]
     verdict: str
     reason: str
@@ -22,6 +23,7 @@ class Result:
 
 
 def run_degree_sequence(degrees: tuple[int, ...], mode: RunMode = RunMode.AUTOMATIC) -> Result:
+    """Выполняет критерий степенной последовательности без графического интерфейса."""
     sample = build_program()
     runtime = Runtime(sample.program)
     runtime.send(sample.view, DegreeView.start_clicked, StartInput(degrees, mode))
@@ -59,6 +61,7 @@ def run_degree_sequence(degrees: tuple[int, ...], mode: RunMode = RunMode.AUTOMA
 
 
 def main() -> None:
+    """Создаёт Runtime и запускает приложение или контрольный пример."""
     for degrees in ((2, 2, 2, 3, 3), (3, 3, 1, 1), (0,), (1, 1, 1), (3, 0)):
         result = run_degree_sequence(degrees)
         print(f"D = {degrees}; verdict={result.verdict}; reason={result.reason}")

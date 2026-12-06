@@ -1,9 +1,4 @@
-"""Warshall Controller implemented with the actual declarative CIAO API.
-
-Three nested loops are three stable states (for_i, for_j, for_k).
-Each evaluation of a loop guard consumes one Controller.tick.
-After each cell update, Controller waits for the View acknowledgement.
-"""
+"""Warshall Controller implemented with the actual declarative CIAO API."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -25,6 +20,7 @@ from ..contracts import Matrix, RunMode, StartInput, WarshallSnapshot
 
 @dataclass
 class WarshallContext(AutomatonContext):
+    """Локальное состояние Controller: циклы, матрица и счётчики tick."""
     original: Matrix = ()
     closure: list[list[int]] = field(default_factory=list)
     mode: RunMode = RunMode.STEP
@@ -42,6 +38,7 @@ class WarshallContext(AutomatonContext):
 
 
 class WarshallController(ControllerAutomaton[WarshallContext]):
+    """Декларативный CIAO-автомат трёх циклов алгоритма Уоршалла."""
     idle = State(initial=True)
     for_i = State()
     for_j = State()
@@ -51,53 +48,67 @@ class WarshallController(ControllerAutomaton[WarshallContext]):
     completed = State()
 
     @provided_command
-    def start(self, request: StartInput) -> None: ...
-
+    def start(self, request: StartInput) -> None:
+        """Принимает команду начала вычисления с исходными параметрами."""
+        ...
     @provided_command
-    def tick(self) -> None: ...
-
+    def tick(self) -> None:
+        """Принимает событие одного вычислительного перехода автомата."""
+        ...
     @provided_command
-    def next_step(self) -> None: ...
-
+    def next_step(self) -> None:
+        """Принимает команду продолжить остановленный вычислительный автомат."""
+        ...
     @provided_command
-    def draw_completed(self) -> None: ...
-
+    def draw_completed(self) -> None:
+        """Сообщает Controller, что View завершил показ кадра."""
+        ...
     @required_command
-    def draw(self, snapshot: WarshallSnapshot) -> None: ...
-
+    def draw(self, snapshot: WarshallSnapshot) -> None:
+        """Принимает или передаёт снимок модели для визуализации."""
+        ...
     @required_command(text="следующий вычислительный переход")
-    def continue_run(self) -> None: ...
-
+    def continue_run(self) -> None:
+        """Планирует очередное вычислительное событие Controller.tick."""
+        ...
     @required_command(text="можно начать новый запуск")
-    def restart_ready(self) -> None: ...
-
+    def restart_ready(self) -> None:
+        """Передаёт разрешение начать новый запуск после завершения."""
+        ...
     @required_command(text="можно выполнить следующий шаг")
-    def step_ready(self) -> None: ...
-
+    def step_ready(self) -> None:
+        """Передаёт разрешение выполнить следующий ручной шаг."""
+        ...
     @guard(text="i <= n")
     def has_i(self, ctx: WarshallContext) -> bool:
+        """Проверяет верхнюю границу внешнего цикла."""
         return ctx.i <= ctx.n
 
     @guard(text="j <= n")
     def has_j(self, ctx: WarshallContext) -> bool:
+        """Проверяет верхнюю границу среднего цикла."""
         return ctx.j <= ctx.n
 
     @guard(text="k <= n")
     def has_k(self, ctx: WarshallContext) -> bool:
+        """Проверяет верхнюю границу внутреннего цикла."""
         return ctx.k <= ctx.n
 
     @guard(text="это заключительная отрисовка")
     def final_frame(self, ctx: WarshallContext) -> bool:
+        """Определяет, что последний кадр уже содержит итог вычисления."""
         return ctx.finished
 
     @guard(text="автоматический режим и вычисление не завершено")
     def automatic(self, ctx: WarshallContext) -> bool:
         # В финальном кадре finished=True. Иначе в автоматическом режиме
         # одновременно сработают final_frame и automatic (AmbiguousTransitionError).
+        """Разрешает автопродолжение только до последнего кадра."""
         return not ctx.finished and ctx.mode is RunMode.AUTOMATIC
 
     @action
     def initialize(self, ctx: WarshallContext, request: StartInput) -> None:
+        """Создаёт начальное состояние вычисления и сбрасывает счётчики."""
         n = len(request.matrix)
         if not (1 <= n <= 12) or any(len(row) != n for row in request.matrix):
             raise ValueError("Ожидается квадратная матрица размером 1..12")
@@ -114,27 +125,32 @@ class WarshallController(ControllerAutomaton[WarshallContext]):
 
     @action
     def begin_i(self, ctx: WarshallContext) -> None:
+        """Учитывает переход внешнего цикла и инициализирует средний индекс."""
         ctx.controller_ticks += 1
         ctx.j = 1
 
     @action
     def end_i(self, ctx: WarshallContext) -> None:
+        """Завершает внешний цикл и помечает результат готовым."""
         ctx.controller_ticks += 1
         ctx.finished = True
 
     @action
     def begin_j(self, ctx: WarshallContext) -> None:
+        """Учитывает переход среднего цикла и обнуляет внутренний индекс."""
         ctx.controller_ticks += 1
         ctx.k = 1
 
     @action
     def end_j(self, ctx: WarshallContext) -> None:
+        """Завершает проход среднего цикла и сдвигает внешний индекс."""
         ctx.controller_ticks += 1
         ctx.i += 1
 
     @action
     def update_cell(self, ctx: WarshallContext) -> None:
         # Indices follow the lecture's 1-based (i, j, k) convention.
+        """Вычисляет очередной элемент транзитивного замыкания и счётчики."""
         ctx.controller_ticks += 1
         a, b, mid = ctx.j - 1, ctx.k - 1, ctx.i - 1
         previous = ctx.closure[a][b]
@@ -148,29 +164,33 @@ class WarshallController(ControllerAutomaton[WarshallContext]):
 
     @action
     def end_k(self, ctx: WarshallContext) -> None:
+        """Учитывает выход внутреннего цикла и переходит к следующей строке."""
         ctx.controller_ticks += 1
         ctx.j += 1
 
     @action
     def advance_k(self, ctx: WarshallContext) -> None:
+        """Передвигает внутренний индекс после подтверждения кадра."""
         ctx.k += 1
 
     @action(emit=continue_run)
     def schedule_next(self, ctx: WarshallContext, emit: Emit) -> None:
+        """Планирует дальнейший вычислительный переход через CIAO Runtime."""
         emit()
 
     @action(emit=restart_ready)
     def notify_restart_ready(self, ctx: WarshallContext, emit: Emit) -> None:
-        # Внешнюю кнопку включаем ТОЛЬКО после завершения перехода wait_view -> completed.
+        """Разрешает новый запуск лишь после завершения последнего кадра."""
         emit()
 
     @action(emit=step_ready)
     def notify_step_ready(self, ctx: WarshallContext, emit: Emit) -> None:
-        # Аналогично: разрешаем нажатие "Шаг" лишь после wait_view -> paused.
+        """Разрешает следующий шаг только после входа в paused."""
         emit()
 
     @action(emit=draw)
     def publish(self, ctx: WarshallContext, emit: Emit) -> None:
+        """Создаёт снимок состояния и передаёт его в View."""
         emit(
             WarshallSnapshot(
                 original=ctx.original,

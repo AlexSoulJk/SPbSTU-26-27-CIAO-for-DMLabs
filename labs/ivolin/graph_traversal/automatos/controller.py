@@ -14,6 +14,7 @@ from ..model import Graph
 
 @dataclass
 class TraversalContext(AutomatonContext):
+    """Хранит изменяемое состояние Controller во время обхода."""
     graph: Graph | None = None
     start_vertex: int = 1
     kind: TraversalKind = TraversalKind.BFS
@@ -34,6 +35,7 @@ class TraversalContext(AutomatonContext):
 
 
 class TraversalController(ControllerAutomaton[TraversalContext]):
+    """Задаёт состояния, охранные условия и переходы BFS/DFS."""
     idle = State(initial=True)
     initialize_marks = State()
     neighbors = State()
@@ -44,55 +46,79 @@ class TraversalController(ControllerAutomaton[TraversalContext]):
     completed = State()
 
     @provided_command
-    def start(self, request: StartInput) -> None: ...
+    def start(self, request: StartInput) -> None:
+        """Принимает параметры нового обхода от View."""
+        ...
 
     @provided_command
-    def tick(self) -> None: ...
+    def tick(self) -> None:
+        """Запускает один вычислительный переход Controller."""
+        ...
 
     @provided_command
-    def next_step(self) -> None: ...
+    def next_step(self) -> None:
+        """Продолжает обход по команде пользователя."""
+        ...
 
     @provided_command
-    def draw_completed(self) -> None: ...
+    def draw_completed(self) -> None:
+        """Принимает подтверждение отображения кадра."""
+        ...
 
     @required_command
-    def draw(self, snapshot: TraversalSnapshot) -> None: ...
+    def draw(self, snapshot: TraversalSnapshot) -> None:
+        """Посылает View снимок модели для отображения."""
+        ...
 
     @required_command
-    def complete(self, snapshot: TraversalSnapshot) -> None: ...
+    def complete(self, snapshot: TraversalSnapshot) -> None:
+        """Посылает финальный снимок без ожидания подтверждения."""
+        ...
 
     @required_command
-    def continue_run(self) -> None: ...
+    def continue_run(self) -> None:
+        """Запрашивает следующий внутренний tick Controller."""
+        ...
 
     @required_command
-    def restart_ready(self) -> None: ...
+    def restart_ready(self) -> None:
+        """Уведомляет View о готовности нового запуска."""
+        ...
 
     @required_command
-    def step_ready(self) -> None: ...
+    def step_ready(self) -> None:
+        """Уведомляет View о готовности следующего шага."""
+        ...
 
     @guard(text="i <= p")
     def more_marks(self, ctx: TraversalContext) -> bool:
+        """Проверяет, остались ли непроинициализированные метки вершин."""
         return ctx.graph is not None and ctx.i <= ctx.graph.p
 
     @guard(text="k < first[u+1]")
     def has_neighbor(self, ctx: TraversalContext) -> bool:
+        """Проверяет, остался ли непроверенный сосед текущей вершины."""
         return (ctx.graph is not None and ctx.u is not None and
                 ctx.k < ctx.graph.first[ctx.u + 1])
 
     @guard(text="x[w] = 0")
     def unseen(self, ctx: TraversalContext) -> bool:
+        """Определяет, встречалась ли соседняя вершина ранее."""
         return ctx.w is not None and ctx.marks[ctx.w] == 0
 
     @guard(text="T не пуста")
     def has_frontier(self, ctx: TraversalContext) -> bool:
+        """Проверяет наличие вершины в очереди BFS или стеке DFS."""
         return ctx.l < ctx.r
 
     @guard(text="автоматический режим")
     def automatic(self, ctx: TraversalContext) -> bool:
+        """Разрешает автоматическое продолжение незавершённого обхода."""
         return not ctx.finished and ctx.mode is RunMode.AUTOMATIC
 
     @action
     def setup(self, ctx: TraversalContext, request: StartInput) -> None:
+        """Проверяет запуск и сбрасывает математические счётчики и структуры."""
         graph = Graph.from_edges(request.vertices, request.edges)
         if type(request.start_vertex) is not int or not 1 <= request.start_vertex <= graph.p:
             raise ValueError("Начальная вершина должна быть из диапазона 1..p")
@@ -117,6 +143,7 @@ class TraversalController(ControllerAutomaton[TraversalContext]):
 
     @action
     def clear_mark(self, ctx: TraversalContext) -> None:
+        """Обнуляет метку очередной вершины и сдвигает счётчик."""
         ctx.controller_ticks += 1
         ctx.marks[ctx.i] = 0
         ctx.i += 1
@@ -124,12 +151,14 @@ class TraversalController(ControllerAutomaton[TraversalContext]):
 
     @staticmethod
     def _push(ctx: TraversalContext, vertex: int) -> None:
+        """Добавляет вершину в T и сразу ставит метку, исключая повторное добавление."""
         ctx.t[ctx.r] = vertex
         ctx.r += 1
         ctx.marks[vertex] = 1
 
     @staticmethod
     def _pop(ctx: TraversalContext) -> None:
+        """Извлекает слева для BFS или справа для DFS, готовит список соседей."""
         if ctx.kind is TraversalKind.BFS:
             ctx.u = ctx.t[ctx.l]
             ctx.l += 1
@@ -144,12 +173,14 @@ class TraversalController(ControllerAutomaton[TraversalContext]):
 
     @action
     def start_traversal(self, ctx: TraversalContext) -> None:
+        """Завершает инициализацию и выбирает первую вершину."""
         ctx.controller_ticks += 1
         self._push(ctx, ctx.start_vertex)
         self._pop(ctx)
 
     @action
     def pick_neighbor(self, ctx: TraversalContext) -> None:
+        """Считывает следующего соседа из компактного массива смежности."""
         ctx.controller_ticks += 1
         assert ctx.graph is not None
         ctx.w = ctx.graph.adj[ctx.k]
@@ -158,6 +189,7 @@ class TraversalController(ControllerAutomaton[TraversalContext]):
 
     @action
     def mark_neighbor(self, ctx: TraversalContext) -> None:
+        """Отмечает нового соседа и помещает его в очередь или стек."""
         ctx.controller_ticks += 1
         assert ctx.w is not None
         self._push(ctx, ctx.w)
@@ -165,11 +197,13 @@ class TraversalController(ControllerAutomaton[TraversalContext]):
 
     @action
     def skip_neighbor(self, ctx: TraversalContext) -> None:
+        """Фиксирует пропуск уже обнаруженного соседа."""
         ctx.controller_ticks += 1
         ctx.message = f"Вершина {ctx.w} уже отмечена"
 
     @action
     def end_neighbors(self, ctx: TraversalContext) -> None:
+        """Завершает просмотр соседей и помечает вершину обработанной."""
         ctx.controller_ticks += 1
         assert ctx.u is not None
         ctx.processed.append(ctx.u)
@@ -178,11 +212,13 @@ class TraversalController(ControllerAutomaton[TraversalContext]):
 
     @action
     def pop_next(self, ctx: TraversalContext) -> None:
+        """Выбирает очередную вершину для обработки."""
         ctx.controller_ticks += 1
         self._pop(ctx)
 
     @action
     def finish_traversal(self, ctx: TraversalContext) -> None:
+        """Фиксирует окончание обхода при пустой очереди или стеке."""
         ctx.controller_ticks += 1
         ctx.finished = True
         ctx.u = ctx.w = None
@@ -190,18 +226,22 @@ class TraversalController(ControllerAutomaton[TraversalContext]):
 
     @action(emit=continue_run)
     def schedule_next(self, ctx: TraversalContext, emit: Emit) -> None:
+        """Посылает самому Controller команду продолжения tick."""
         emit()
 
     @action(emit=step_ready)
     def notify_step(self, ctx: TraversalContext, emit: Emit) -> None:
+        """Сообщает View, что можно нажать кнопку следующего шага."""
         emit()
 
     @action(emit=restart_ready)
     def notify_restart(self, ctx: TraversalContext, emit: Emit) -> None:
+        """Сообщает View о возможности нового запуска."""
         emit()
 
     @staticmethod
     def _snapshot(ctx: TraversalContext) -> TraversalSnapshot:
+        """Собирает неизменяемое представление состояния для View."""
         assert ctx.graph is not None
         return TraversalSnapshot(
             vertices=ctx.graph.p,
@@ -222,10 +262,12 @@ class TraversalController(ControllerAutomaton[TraversalContext]):
 
     @action(emit=draw)
     def publish(self, ctx: TraversalContext, emit: Emit) -> None:
+        """Передаёт снимок модели в View на визуализацию."""
         emit(self._snapshot(ctx))
 
     @action(emits=(complete, restart_ready))
     def publish_finished(self, ctx: TraversalContext, emits: Emits) -> None:
+        """Передаёт финальный снимок и сигнал разрешения нового запуска."""
         emits[self.complete](self._snapshot(ctx))
         emits[self.restart_ready]()
 

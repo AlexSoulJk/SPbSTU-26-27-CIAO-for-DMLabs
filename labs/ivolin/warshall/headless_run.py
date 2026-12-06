@@ -1,4 +1,4 @@
-"""Execute Warshall through CIAO Runtime, not the legacy build_history()."""
+"""Execute Warshall through CIAO Runtime"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -14,6 +14,7 @@ from .program import build_program
 
 @dataclass(frozen=True)
 class Result:
+    """Итог головного запуска алгоритма и измеренные счётчики."""
     closure: Matrix
     checked: int
     added: int
@@ -23,11 +24,7 @@ class Result:
 
 
 def drive_to_completion(runtime: Runtime, sample: object, size: int, mode: RunMode) -> None:
-    """Headless подтверждает каждый кадр немедленно вместо задержки Tkinter.
-
-    Это тот же внешний сигнал frame_presented, что отправляет окно.
-    Математические переходы и счетчики остаются внутри настоящего CIAO Runtime.
-    """
+    """Headless подтверждает каждый кадр немедленно вместо задержки Tkinter."""
     acknowledged = 0
     for _ in range(4 * (size ** 3 + 2)):
         runtime.run()
@@ -41,7 +38,6 @@ def drive_to_completion(runtime: Runtime, sample: object, size: int, mode: RunMo
             acknowledged += 1
             continue
 
-        # После ACK финального кадра Controller достигает completed.
         if controller.finished:
             return
 
@@ -53,6 +49,7 @@ def drive_to_completion(runtime: Runtime, sample: object, size: int, mode: RunMo
 
 
 def run_warshall(matrix: Matrix, mode: RunMode = RunMode.AUTOMATIC) -> Result:
+    """Запускает CIAO Runtime без интерфейса и возвращает результат."""
     sample = build_program()
     runtime = Runtime(sample.program)
     runtime.send(sample.view, WarshallView.start_clicked, StartInput(matrix, mode))
@@ -74,6 +71,7 @@ def run_warshall(matrix: Matrix, mode: RunMode = RunMode.AUTOMATIC) -> Result:
 
 
 def main() -> None:
+    """Создаёт Runtime и запускает приложение или контрольный пример."""
     examples = {
         "Цепочка 1-2-3": ((0, 1, 0), (0, 0, 1), (0, 0, 0)),
         "Цикл": ((0, 1, 0), (0, 0, 1), (1, 0, 0)),

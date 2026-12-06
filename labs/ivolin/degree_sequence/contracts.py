@@ -5,11 +5,13 @@ from enum import Enum
 
 
 class RunMode(str, Enum):
+    """Режим выполнения: ручной шаг или автоматическое продолжение."""
     STEP = "step"
     AUTOMATIC = "automatic"
 
 
 class Phase(str, Enum):
+    """Этап конструктивной проверки степенной последовательности."""
     BOOT = "boot"
     VALIDATE = "validate"
     SORT = "initial_sort"
@@ -22,12 +24,14 @@ class Phase(str, Enum):
 
 @dataclass(frozen=True, slots=True)
 class StartInput:
+    """Проверенные исходные параметры запуска автоматной программы."""
     degrees: tuple[int, ...]
     mode: RunMode = RunMode.STEP
 
 
 @dataclass(frozen=True, slots=True)
 class DegreeSnapshot:
+    """Неизменяемый снимок модели со списком, рёбрами и текущей фазой."""
     original: tuple[int, ...]
     remaining: tuple[tuple[int, int], ...]
     links: tuple[tuple[int, int | None, int | None], ...]
@@ -53,11 +57,13 @@ class DegreeSnapshot:
 
 @dataclass(frozen=True, slots=True)
 class DegreePresentation:
+    """Данные одного кадра, включая число переходов View."""
     snapshot: DegreeSnapshot
     view_ticks: int
 
 
 def parse_degrees(text: str) -> tuple[int, ...]:
+    """Читает целые степени из поля ввода и ограничивает размер набора."""
     parts = text.replace(",", " ").replace(";", " ").split()
     if not parts:
         raise ValueError("Введите хотя бы одну степень")

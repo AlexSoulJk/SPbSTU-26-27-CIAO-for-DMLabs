@@ -11,16 +11,20 @@ from ..model import Graph
 
 
 class TraversalWindow(ttk.Frame, BaseWindow):
+    """Окно Tkinter для настройки и отображения обходов BFS/DFS."""
     def __init__(self, master: tk.Misc) -> None:
+        """Инициализирует окно, поля ввода и состояние анимации."""
         super().__init__(master, padding=12)
         self._mode = tk.StringVar(value=RunMode.STEP.value)
         self._kind = tk.StringVar(value=TraversalKind.BFS.value)
         self._frame_ms = tk.IntVar(value=400)
         self._running_mode = RunMode.STEP
+        self._inputs_locked = False
         self._last: TraversalPresentation | None = None
         self._build()
 
     def _build(self) -> None:
+        """Создаёт элементы интерфейса и запоминает блокируемые переключатели."""
         self.columnconfigure(0, weight=1)
         self.rowconfigure(2, weight=1)
         ttk.Label(self, text="Обходы графов: BFS / DFS", font=("TkDefaultFont", 19, "bold")).grid(
@@ -45,10 +49,24 @@ class TraversalWindow(ttk.Frame, BaseWindow):
         self.edges_input.pack()
         opts = ttk.Frame(top)
         opts.pack(side="left", padx=(0, 12))
+        self.kind_buttons: list[ttk.Radiobutton] = []
+        self.mode_buttons: list[ttk.Radiobutton] = []
         for kind in TraversalKind:
-            ttk.Radiobutton(opts, text=kind.value, variable=self._kind, value=kind.value).pack(anchor="w")
+            radio = ttk.Radiobutton(opts, text=kind.value, variable=self._kind, value=kind.value)
+            radio.pack(anchor="w")
+            self.kind_buttons.append(radio)
         for mode, caption in ((RunMode.STEP, "Пошагово"), (RunMode.AUTOMATIC, "Автоматически")):
-            ttk.Radiobutton(opts, text=caption, variable=self._mode, value=mode.value).pack(anchor="w")
+            radio = ttk.Radiobutton(opts, text=caption, variable=self._mode, value=mode.value)
+            radio.pack(anchor="w")
+            self.mode_buttons.append(radio)
+        ttk.Label(opts, text="Контрольный пример").pack(anchor="w", pady=(6, 0))
+        self.example_selector = ttk.Combobox(
+            opts, width=21, state="readonly",
+            values=("Пример из отчёта", "Цепь из 5 вершин", "Две компоненты"),
+        )
+        self.example_selector.current(0)
+        self.example_selector.pack(anchor="w")
+        self.example_selector.bind("<<ComboboxSelected>>", self._apply_example)
         controls = ttk.Frame(top)
         controls.pack(side="left", fill="x", expand=True)
         self.start_button = ttk.Button(controls, text="Применить / построить")
@@ -84,7 +102,40 @@ class TraversalWindow(ttk.Frame, BaseWindow):
         self.status = ttk.Label(self, text="Controller и View управляются CIAO Runtime")
         self.status.grid(row=3, column=0, sticky="ew")
 
+    def _apply_example(self, _event: tk.Event | None = None) -> None:
+        """Вставляет пример в поля; во время вычисления изменять их нельзя."""
+        if self._inputs_locked:
+            return
+        examples = {
+            "Пример из отчёта": ("4", "1", "1 2\n1 4\n2 3\n2 4\n3 4"),
+            "Цепь из 5 вершин": ("5", "1", "1 2\n2 3\n3 4\n4 5"),
+            "Две компоненты": ("5", "1", "1 2\n2 3\n4 5"),
+        }
+        p, start, edges = examples[self.example_selector.get()]
+        self.vertices.delete(0, "end")
+        self.vertices.insert(0, p)
+        self.start_vertex.delete(0, "end")
+        self.start_vertex.insert(0, start)
+        self.edges_input.delete("1.0", "end")
+        self.edges_input.insert("1.0", edges)
+
+    def _set_inputs_locked(self, locked: bool) -> None:
+        """Блокирует вход, алгоритм, режим и пример до сигнала завершения.
+
+        Ползунок скорости не затрагивается: его значение читается на каждом
+        новом кадре, поэтому пользователь может менять скорость на ходу.
+        """
+        self._inputs_locked = locked
+        entry_state = ("disabled",) if locked else ("!disabled",)
+        for entry in (self.vertices, self.start_vertex):
+            entry.state(entry_state)
+        self.edges_input.configure(state="disabled" if locked else "normal")
+        for radio in (*self.kind_buttons, *self.mode_buttons):
+            radio.state(entry_state)
+        self.example_selector.configure(state="disabled" if locked else "readonly")
+
     def read_start_input(self) -> StartInput:
+        """Проверяет весь ввод и запрещает его редактирование на время обхода."""
         try:
             p = int(self.vertices.get())
             start = int(self.start_vertex.get())
@@ -96,6 +147,7 @@ class TraversalWindow(ttk.Frame, BaseWindow):
         if not 1 <= req.start_vertex <= p:
             raise ValueError("Начальная вершина должна быть от 1 до p")
         self._running_mode = req.mode
+        self._set_inputs_locked(True)
         self.start_button.configure(text="Применить / построить")
         self.start_button.state(["disabled"])
         self.next_button.state(["disabled"])
@@ -104,9 +156,11 @@ class TraversalWindow(ttk.Frame, BaseWindow):
         return req
 
     def frame_delay_ms(self) -> int:
+        """Возвращает актуальную задержку кадра для автоматического режима."""
         return self._frame_ms.get() if self._running_mode is RunMode.AUTOMATIC else 0
 
     def render_data(self, presentation: TraversalPresentation) -> None:
+        """Обновляет показатели и граф только из полученной презентации View."""
         self._last = presentation
         s = presentation.snapshot
         self.metrics.configure(text=(f"Алгоритм: {s.kind.value}    p={s.vertices}  q={len(s.edges)}\n"
@@ -126,6 +180,7 @@ class TraversalWindow(ttk.Frame, BaseWindow):
         self.next_button.state(["disabled"])
 
     def _draw(self) -> None:
+        """Отображает вершины и рёбра с цветами текущих состояний."""
         if self._last is None:
             return
         s = self._last.snapshot
@@ -148,11 +203,15 @@ class TraversalWindow(ttk.Frame, BaseWindow):
                           font=("TkDefaultFont", max(10, int(rad*.65)), "bold"))
 
     def allow_restart(self) -> None:
+        """Снимает блокировку полей только после завершения обхода."""
+        self._set_inputs_locked(False)
         self.start_button.configure(text="Запустить заново")
         self.start_button.state(["!disabled"])
 
     def allow_step(self) -> None:
+        """Активирует кнопку следующего шага, не разблокируя исходные данные."""
         self.next_button.state(["!disabled"])
 
     def show_error(self, error: UIErrorInfo) -> None:
+        """Показывает пользователю ошибку ввода или выполнения."""
         messagebox.showerror(error.title, error.message, parent=self)

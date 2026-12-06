@@ -11,6 +11,7 @@ from .program import build_program
 
 @dataclass(frozen=True)
 class Result:
+    """Результат headless-проверки обхода с трассой Runtime."""
     order: tuple[int, ...]
     marks: tuple[int | None, ...]
     processed: tuple[int, ...]
@@ -20,6 +21,7 @@ class Result:
 
 
 def run_traversal(request: StartInput) -> Result:
+    """Выполняет обход через CIAO Runtime и сверяет счётчики tick."""
     graph = Graph.from_edges(request.vertices, request.edges)
     sample = build_program()
     runtime = Runtime(sample.program)
@@ -57,6 +59,7 @@ def run_traversal(request: StartInput) -> Result:
 
 
 def main() -> None:
+    """Запускает демонстрацию алгоритма."""
     edges = ((1, 2), (1, 4), (2, 3), (2, 4), (3, 4))
     for kind in (TraversalKind.BFS, TraversalKind.DFS):
         r = run_traversal(StartInput(4, edges, 1, kind, RunMode.AUTOMATIC))

@@ -8,12 +8,14 @@ from .automatos.view import DegreeView, DegreeViewContext
 
 @dataclass(frozen=True)
 class DegreeProgram:
+    """Собранная программа CIAO для критерия степенной последовательности."""
     program: Program
     controller: AutomatonObject
     view: AutomatonObject
 
 
 def build_program() -> DegreeProgram:
+    """Связывает автоматы Controller и View в декларативную CIAO-программу."""
     controller = AutomatonObject("controller", DegreeController, DegreeContext())
     view = AutomatonObject("view", DegreeView, DegreeViewContext())
     program = Program(

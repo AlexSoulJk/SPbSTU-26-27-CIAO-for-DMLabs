@@ -11,12 +11,14 @@ from .automatos.view import WarshallView, WarshallViewContext
 
 @dataclass(frozen=True)
 class WarshallSample:
+    """Собранная программа CIAO и ссылки на два автоматных объекта."""
     program: Program
     controller: AutomatonObject
     view: AutomatonObject
 
 
 def build_program() -> WarshallSample:
+    """Связывает автоматы Controller и View в декларативную CIAO-программу."""
     controller = AutomatonObject("controller", WarshallController, WarshallContext())
     view = AutomatonObject("view", WarshallView, WarshallViewContext())
     program = Program(

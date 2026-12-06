@@ -10,6 +10,7 @@ from .ui.window import DegreeWindow
 
 
 def main() -> None:
+    """Создаёт Runtime и запускает приложение или контрольный пример."""
     sample = build_program()
     runtime = Runtime(sample.program)
     root = tk.Tk()
@@ -24,6 +25,7 @@ def main() -> None:
     connection.bind_event(window.next_button, (sample.view, DegreeView.next_clicked))
 
     def show_frame(data: DegreePresentation) -> None:
+        """Передаёт кадр окну и планирует подтверждение после выбранной задержки."""
         window.render_data(data)
         delay = 0 if data.snapshot.finished else window.frame_delay_ms()
         root.after(delay,

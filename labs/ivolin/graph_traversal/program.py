@@ -8,12 +8,14 @@ from .automatos.view import TraversalView, TraversalViewContext
 
 @dataclass(frozen=True)
 class TraversalProgram:
+    """Содержит связанную CIAO-программу и два автоматных объекта."""
     program: Program
     controller: AutomatonObject
     view: AutomatonObject
 
 
 def build_program() -> TraversalProgram:
+    """Создаёт Controller, View и все соединения их команд CIAO."""
     controller = AutomatonObject("controller", TraversalController, TraversalContext())
     view = AutomatonObject("view", TraversalView, TraversalViewContext())
     program = Program(

@@ -1,4 +1,4 @@
-"""Tkinter-окно для визуализации алгоритма Решето Эратосфена."""
+"""Tkinter-окно для визуализации алгоритма «Решето Эратосфена»."""
 
 from __future__ import annotations
 
@@ -8,7 +8,12 @@ from tkinter import messagebox, ttk
 
 from ciao.visualization import BaseWindow, UIErrorInfo
 
-from ..contracts import ControlsPresentation, SieveSnapshot, StartInput
+from ..contracts import (
+    CalculationMode,
+    ControlsPresentation,
+    SieveSnapshot,
+    StartInput,
+)
 
 
 class SieveWindow(ttk.Frame, BaseWindow):
@@ -17,16 +22,36 @@ class SieveWindow(ttk.Frame, BaseWindow):
     def __init__(self, master: tk.Misc) -> None:
         super().__init__(master, padding=12)
         self.columnconfigure(0, weight=1)
-        self.rowconfigure(3, weight=1)
+        self.rowconfigure(4, weight=1)
 
         inputs = ttk.Frame(self)
         inputs.grid(row=0, column=0, sticky="w")
         ttk.Label(inputs, text="Верхняя граница n (2..150):").grid(row=0, column=0)
         self._limit_var = tk.StringVar(self, value="30")
-        ttk.Entry(inputs, textvariable=self._limit_var, width=8).grid(row=0, column=1, padx=6)
+        self.limit_entry = ttk.Entry(inputs, textvariable=self._limit_var, width=8)
+        self.limit_entry.grid(row=0, column=1, padx=6)
+
+        mode_frame = ttk.Frame(self)
+        mode_frame.grid(row=1, column=0, sticky="w", pady=(6, 0))
+        ttk.Label(mode_frame, text="Режим:").grid(row=0, column=0, padx=(0, 6))
+        self._mode_var = tk.StringVar(self, value=CalculationMode.STEP_BY_STEP.value)
+        self.step_radio = ttk.Radiobutton(
+            mode_frame,
+            text="По шагам",
+            variable=self._mode_var,
+            value=CalculationMode.STEP_BY_STEP.value,
+        )
+        self.step_radio.grid(row=0, column=1, padx=(0, 8))
+        self.auto_radio = ttk.Radiobutton(
+            mode_frame,
+            text="До конца",
+            variable=self._mode_var,
+            value=CalculationMode.RUN_TO_COMPLETION.value,
+        )
+        self.auto_radio.grid(row=0, column=2)
 
         actions = ttk.Frame(self)
-        actions.grid(row=1, column=0, sticky="w", pady=8)
+        actions.grid(row=2, column=0, sticky="w", pady=8)
         self.start_button = ttk.Button(actions, text="Начать")
         self.start_button.grid(row=0, column=0, padx=(0, 8))
         self.next_button = ttk.Button(actions, text="Следующий шаг", state="disabled")
@@ -35,20 +60,20 @@ class SieveWindow(ttk.Frame, BaseWindow):
         self.reset_button.grid(row=0, column=2)
 
         self.status = ttk.Label(self, text="Введите n и нажмите «Начать»")
-        self.status.grid(row=2, column=0, sticky="w", pady=(0, 6))
+        self.status.grid(row=3, column=0, sticky="w", pady=(0, 6))
 
         self.canvas = tk.Canvas(self, width=620, height=380, background="white")
-        self.canvas.grid(row=3, column=0, sticky="nsew")
+        self.canvas.grid(row=4, column=0, sticky="nsew")
 
         self.primes_label = ttk.Label(self, text="Простые числа: —", wraplength=600)
-        self.primes_label.grid(row=4, column=0, sticky="w", pady=(8, 0))
+        self.primes_label.grid(row=5, column=0, sticky="w", pady=(8, 0))
         self.reset()
 
     def reset(self) -> None:
         self.canvas.delete("all")
         self.status.configure(text="Введите n и нажмите «Начать»")
         self.primes_label.configure(text="Простые числа: —")
-        self.render_controls(ControlsPresentation(True, False))
+        self.render_controls(ControlsPresentation(True, False, True, True))
 
     def read_start_input(self) -> StartInput:
         try:
@@ -57,19 +82,26 @@ class SieveWindow(ttk.Frame, BaseWindow):
             raise ValueError("n должно быть целым числом") from error
         if not 2 <= n <= 150:
             raise ValueError("n должно быть от 2 до 150")
-        return StartInput(n)
+        return StartInput(n, CalculationMode(self._mode_var.get()))
 
     def render_controls(self, controls: ControlsPresentation) -> None:
         self.start_button.configure(state="normal" if controls.start_enabled else "disabled")
         self.next_button.configure(state="normal" if controls.next_enabled else "disabled")
+        self.limit_entry.configure(state="normal" if controls.inputs_enabled else "disabled")
+        mode_state = "normal" if controls.mode_enabled else "disabled"
+        self.step_radio.configure(state=mode_state)
+        self.auto_radio.configure(state=mode_state)
 
     def render_status(self, snapshot: SieveSnapshot) -> None:
         if snapshot.finished:
-            self.status.configure(text=f"Готово! Найдено {len(snapshot.primes)} простых чисел.")
+            self.status.configure(
+                text=f"Вычисление завершено (найдено {len(snapshot.primes)} простых). "
+                "Для нового запуска нажмите «Сброс»."
+            )
         else:
             self.status.configure(
                 text=f"Выбрано простое число x = {snapshot.current_prime}; "
-                f"нажмите «Следующий шаг» для вычёркивания кратных."
+                "нажмите «Следующий шаг» для вычёркивания кратных."
             )
         primes_text = ", ".join(map(str, snapshot.primes)) if snapshot.primes else "—"
         self.primes_label.configure(text=f"Простые числа: {primes_text}")

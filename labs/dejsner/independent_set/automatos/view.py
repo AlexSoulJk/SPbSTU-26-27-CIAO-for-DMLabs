@@ -1,4 +1,4 @@
-# -*- coding: cp1251 -*-
+# -*- coding: utf-8 -*-
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from ciao import (
 )
 
 from ..contracts import (
+    CalculationMode,
     StartInput,
     GraphSnapshot,
     DataPresentation,
@@ -34,6 +35,7 @@ class ViewContext(AutomatonContext):
     )
 
     tick_count: int = 0
+    mode: CalculationMode = CalculationMode.STEP_BY_STEP
 
 
 class View(ViewAutomaton[ViewContext]):
@@ -149,6 +151,7 @@ class View(ViewAutomaton[ViewContext]):
 
         ctx.frames.clear()
         ctx.tick_count = 0
+        ctx.mode = request.mode
 
         emits[self.render_controls](
             ControlsPresentation(
@@ -159,13 +162,16 @@ class View(ViewAutomaton[ViewContext]):
 
         emits[self.start](request)
 
-    @action(emit=next_step)
+    @action(emits=(next_step, render_controls))
     def publish_next(
         self,
         ctx: ViewContext,
-        emit: Emit,
+        emits: Emits,
     ) -> None:
-        emit()
+        emits[self.render_controls](
+            ControlsPresentation(False, False, True, False, False, False)
+        )
+        emits[self.next_step]()
 
     @action(emits=(reset, render_controls, render_status))
     def publish_reset(
@@ -189,7 +195,7 @@ class View(ViewAutomaton[ViewContext]):
 
         emits[self.render_status](
             StatusPresentation(
-                "Введите граф и нажмите Начать."
+                "Р’РІРµРґРёС‚Рµ РіСЂР°С„ Рё РЅР°Р¶РјРёС‚Рµ РќР°С‡Р°С‚СЊ."
             )
         )
 
@@ -229,27 +235,28 @@ class View(ViewAutomaton[ViewContext]):
         snapshot = ctx.snapshot
 
         if snapshot.res == 0:
-            text = "Исходный граф."
+            text = "РСЃС…РѕРґРЅС‹Р№ РіСЂР°С„."
 
         elif snapshot.res == 1:
             text = (
-                f"Выбрана вершина {snapshot.u} "
-                "минимальной степени."
+                f"Р’С‹Р±СЂР°РЅР° РІРµСЂС€РёРЅР° {snapshot.u} "
+                "РјРёРЅРёРјР°Р»СЊРЅРѕР№ СЃС‚РµРїРµРЅРё."
             )
 
         elif snapshot.res == 2:
             text = (
-                f"Вершина {snapshot.u} "
-                "и ее соседи удалены."
+                f"Р’РµСЂС€РёРЅР° {snapshot.u} "
+                "Рё РµРµ СЃРѕСЃРµРґРё СѓРґР°Р»РµРЅС‹."
             )
 
         else:
             text = (
-                "Алгоритм завершен. "
-                "Независимое множество построено."
+                "РђР»РіРѕСЂРёС‚Рј Р·Р°РІРµСЂС€РµРЅ. "
+                "РќРµР·Р°РІРёСЃРёРјРѕРµ РјРЅРѕР¶РµСЃС‚РІРѕ РїРѕСЃС‚СЂРѕРµРЅРѕ."
             )
 
         completed = snapshot.res == 3
+        paused = ctx.mode == CalculationMode.STEP_BY_STEP and not completed
 
         emits[self.render_status](
             StatusPresentation(text)
@@ -260,8 +267,8 @@ class View(ViewAutomaton[ViewContext]):
                 show_init=False,
                 mode_enabled=False,
                 show_next=not completed,
-                next_enabled=not completed,
-                show_reset=True,
+                next_enabled=paused,
+                show_reset=completed or paused,
                 show_finish=False,
             )
         )

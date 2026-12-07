@@ -354,19 +354,17 @@ class BinaryWindow(ttk.Frame):
     def load_example(self):
         self.number_var.set("6")
 
+    def show_error(self, message):
+        messagebox.showerror(
+            "Ошибка", str(message),
+            parent=self.winfo_toplevel(),
+        )
+
     def read_start_input(self):
-        try:
-            number = validate_number(
-                self.number_var.get()
-            )
 
-        except ValueError as error:
-            messagebox.showerror(
-                "Ошибка",
-                str(error),
-            )
-
-            raise
+        number = validate_number(
+            self.number_var.get()
+        )
 
         if self.mode_var.get() == "Пошаговый":
             mode = CalculationMode.STEP_BY_STEP
@@ -378,6 +376,7 @@ class BinaryWindow(ttk.Frame):
             N=number,
             mode=mode,
         )
+
 
     def draw_bits(self, bits):
         self.bits_canvas.delete("all")
@@ -526,6 +525,12 @@ class BinaryWindow(ttk.Frame):
             state="disabled"
             if controls.running
             else "readonly"
+        )
+
+        self.reset_button.configure(
+            state="normal"
+            if not controls.running or controls.next_enabled
+            else "disabled"
         )
 
         self.next_button.configure(

@@ -1,4 +1,4 @@
-# -*- coding: cp1251 -*-
+# -*- coding: utf-8 -*-
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ class IndependentSetWindow(tk.Frame):
 
         tk.Label(
             left,
-            text="Количество вершин:",
+            text="РљРѕР»РёС‡РµСЃС‚РІРѕ РІРµСЂС€РёРЅ:",
         ).pack(anchor="w")
 
         self.vertex_count = tk.StringVar(value="4")
@@ -72,7 +72,7 @@ class IndependentSetWindow(tk.Frame):
 
         tk.Label(
             left,
-            text="Матрица смежности:",
+            text="РњР°С‚СЂРёС†Р° СЃРјРµР¶РЅРѕСЃС‚Рё:",
         ).pack(anchor="w")
 
         self.matrix_input = tk.Text(
@@ -86,7 +86,7 @@ class IndependentSetWindow(tk.Frame):
 
         self.example_button = tk.Button(
             left,
-            text="Пример G1",
+            text="РџСЂРёРјРµСЂ G1",
             command=self.load_example,
         )
 
@@ -97,7 +97,7 @@ class IndependentSetWindow(tk.Frame):
 
         self.random_button = tk.Button(
             left,
-            text="Случайный граф",
+            text="РЎР»СѓС‡Р°Р№РЅС‹Р№ РіСЂР°С„",
             command=self.random_graph,
         )
 
@@ -108,7 +108,7 @@ class IndependentSetWindow(tk.Frame):
 
         tk.Label(
             left,
-            text="Режим:",
+            text="Р РµР¶РёРј:",
         ).pack(
             anchor="w",
             pady=(10, 0),
@@ -117,8 +117,8 @@ class IndependentSetWindow(tk.Frame):
         self.mode = ttk.Combobox(
             left,
             values=(
-                "Пошаговый",
-                "Автоматический",
+                "РџРѕС€Р°РіРѕРІС‹Р№",
+                "РђРІС‚РѕРјР°С‚РёС‡РµСЃРєРёР№",
             ),
             state="readonly",
         )
@@ -162,19 +162,19 @@ class IndependentSetWindow(tk.Frame):
 
         tk.Label(
             legend,
-            text="Синий - в X",
+            text="РЎРёРЅРёР№ - РІ X",
             fg="#2563eb",
         ).pack(side="left", padx=5)
 
         tk.Label(
             legend,
-            text="Желтый - сосед",
+            text="Р–РµР»С‚С‹Р№ - СЃРѕСЃРµРґ",
             fg="#a16207",
         ).pack(side="left", padx=5)
 
         tk.Label(
             legend,
-            text="Серый - удаленная",
+            text="РЎРµСЂС‹Р№ - СѓРґР°Р»РµРЅРЅР°СЏ",
             fg="gray",
         ).pack(side="left", padx=5)
 
@@ -197,7 +197,7 @@ class IndependentSetWindow(tk.Frame):
 
         self.status = tk.Label(
             self,
-            text="Введите граф и нажмите Начать.",
+            text="Р’РІРµРґРёС‚Рµ РіСЂР°С„ Рё РЅР°Р¶РјРёС‚Рµ РќР°С‡Р°С‚СЊ.",
             font=("Arial", 10),
             wraplength=800,
         )
@@ -211,7 +211,7 @@ class IndependentSetWindow(tk.Frame):
 
         self.init_button = tk.Button(
             controls,
-            text="Начать",
+            text="РќР°С‡Р°С‚СЊ",
             width=12,
         )
 
@@ -222,7 +222,7 @@ class IndependentSetWindow(tk.Frame):
 
         self.next_button = tk.Button(
             controls,
-            text="Далее",
+            text="Р”Р°Р»РµРµ",
             width=12,
             state="disabled",
         )
@@ -234,7 +234,7 @@ class IndependentSetWindow(tk.Frame):
 
         self.reset_button = tk.Button(
             controls,
-            text="Сброс",
+            text="РЎР±СЂРѕСЃ",
             width=12,
             state="disabled",
         )
@@ -252,7 +252,7 @@ class IndependentSetWindow(tk.Frame):
 
         if not 1 <= p <= 20:
             raise ValueError(
-                "Количество вершин: от 1 до 20."
+                "РљРѕР»РёС‡РµСЃС‚РІРѕ РІРµСЂС€РёРЅ: РѕС‚ 1 РґРѕ 20."
             )
 
         return p
@@ -308,59 +308,55 @@ class IndependentSetWindow(tk.Frame):
         except ValueError as error:
 
             messagebox.showerror(
-                "Ошибка",
+                "РћС€РёР±РєР°",
                 str(error),
             )
+
+    def show_error(self, message):
+        messagebox.showerror(
+            "РћС€РёР±РєР°", str(message),
+            parent=self.winfo_toplevel(),
+        )
 
     def read_start_input(self) -> StartInput:
 
-        try:
 
-            p = self.get_vertex_count()
 
-            text = self.matrix_input.get(
-                "1.0",
-                tk.END,
-            ).strip()
+        p = self.get_vertex_count()
 
-            matrix = tuple(
-                tuple(map(int, line.split()))
-                for line in text.splitlines()
-                if line.strip()
+        text = self.matrix_input.get(
+            "1.0",
+            tk.END,
+        ).strip()
+
+        matrix = tuple(
+            tuple(map(int, line.split()))
+            for line in text.splitlines()
+            if line.strip()
+        )
+
+        if len(matrix) != p:
+            raise ValueError(
+                "Р Р°Р·РјРµСЂ РјР°С‚СЂРёС†С‹ РЅРµ СЃРѕРѕС‚РІРµС‚СЃС‚РІСѓРµС‚ "
+                "РєРѕР»РёС‡РµСЃС‚РІСѓ РІРµСЂС€РёРЅ."
             )
 
-            if len(matrix) != p:
-                raise ValueError(
-                    "Размер матрицы не соответствует "
-                    "количеству вершин."
-                )
+        validate_matrix(matrix)
 
-            validate_matrix(matrix)
+        if self.mode.current() == 0:
 
-            if self.mode.current() == 0:
+            mode = CalculationMode.STEP_BY_STEP
 
-                mode = CalculationMode.STEP_BY_STEP
+        else:
 
-            else:
+            mode = CalculationMode.RUN_TO_COMPLETION
 
-                mode = CalculationMode.RUN_TO_COMPLETION
+        return StartInput(
+            p=p,
+            A=matrix,
+            mode=mode,
+        )
 
-            return StartInput(
-                p=p,
-                A=matrix,
-                mode=mode,
-            )
-
-        except ValueError as error:
-
-            messagebox.showerror(
-                "Ошибка",
-                str(error),
-            )
-
-            raise
-
-    # Drawing
 
     def on_resize(self, event):
 
@@ -530,7 +526,7 @@ class IndependentSetWindow(tk.Frame):
                 f"X = {result_text}    "
                 f"|X| = {presentation.s}    "
                 f"tick = {presentation.tick_count}    "
-                f"tick с View = "
+                f"tick СЃ View = "
                 f"{presentation.view_tick_count}"
             )
         )
@@ -542,12 +538,12 @@ class IndependentSetWindow(tk.Frame):
 
         p = len(presentation.L) - 1
 
-        vertices = "Вершина: " + " ".join(
+        vertices = "Р’РµСЂС€РёРЅР°: " + " ".join(
             f"{i:>2}"
             for i in range(1, p + 1)
         )
 
-        degrees = "Степень: " + " ".join(
+        degrees = "РЎС‚РµРїРµРЅСЊ: " + " ".join(
             f"{presentation.D[i]:>2}"
             if presentation.L[i]
             else " -"

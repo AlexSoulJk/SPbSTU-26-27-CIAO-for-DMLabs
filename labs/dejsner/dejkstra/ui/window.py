@@ -1,4 +1,4 @@
-﻿import math
+import math
 import random
 import tkinter as tk
 
@@ -388,6 +388,12 @@ class DijkstraWindow(ttk.Frame):
                 str(error),
             )
 
+    def show_error(self, message):
+        messagebox.showerror(
+            "Ошибка", str(message),
+            parent=self.winfo_toplevel(),
+        )
+
     def read_start_input(self):
         p = self.p_var.get()
         s = self.s_var.get()
@@ -678,6 +684,12 @@ class DijkstraWindow(ttk.Frame):
             state="disabled"
             if controls.running
             else "normal"
+        )
+
+        self.reset_button.configure(
+            state="normal"
+            if not controls.running or controls.next_enabled
+            else "disabled"
         )
 
         self.next_button.configure(

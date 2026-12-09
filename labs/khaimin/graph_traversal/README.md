@@ -8,14 +8,4 @@
 python -m labs.khaimin.graph_traversal.interactive_run
 ```
 
-Запуск веб-версии (Streamlit):
 
-```powershell
-streamlit run labs/khaimin/graph_traversal/web_run.py
-```
-
-Запуск без GUI:
-
-```powershell
-python -m labs.khaimin.graph_traversal.headless_run
-```

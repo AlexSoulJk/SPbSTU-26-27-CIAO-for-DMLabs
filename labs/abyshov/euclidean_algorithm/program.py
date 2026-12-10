@@ -1,4 +1,3 @@
-"""Декларативная сборка: Controller, View и их CIAO-соединения."""
 from dataclasses import dataclass
 from ciao import AutomatonObject, Connection, Program
 from .automatos import Controller, ControllerContext, View, ViewContext

@@ -1,4 +1,3 @@
-"""Точка запуска Tkinter через официальный адаптер TkConnection."""
 from __future__ import annotations
 
 import sys

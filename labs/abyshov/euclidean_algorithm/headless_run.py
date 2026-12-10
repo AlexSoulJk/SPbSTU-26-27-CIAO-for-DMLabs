@@ -1,4 +1,3 @@
-"""Исполнение тех же автоматов без Tkinter, с сохранением трассы."""
 from __future__ import annotations
 
 from dataclasses import dataclass

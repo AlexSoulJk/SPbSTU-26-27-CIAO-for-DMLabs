@@ -1,4 +1,3 @@
-"""Общие элементы окон: только Tkinter, без доступа к Runtime и модели."""
 from __future__ import annotations
 
 import tkinter as tk

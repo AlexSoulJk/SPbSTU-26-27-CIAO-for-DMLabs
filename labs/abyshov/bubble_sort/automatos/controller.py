@@ -1,5 +1,3 @@
-"""Сортировка пузырьком: отдельные tick для трёх условий из отчёта."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field

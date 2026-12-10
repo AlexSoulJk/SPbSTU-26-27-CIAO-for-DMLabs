@@ -1,4 +1,3 @@
-"""Типизированные данные сортировки пузырьком."""
 from dataclasses import dataclass
 
 

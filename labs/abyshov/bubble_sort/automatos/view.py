@@ -1,4 +1,3 @@
-"""View: отображение снимка и подтверждение шага через tick/ret_comp."""
 from __future__ import annotations
 
 from dataclasses import dataclass

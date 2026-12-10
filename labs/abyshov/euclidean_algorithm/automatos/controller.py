@@ -1,5 +1,3 @@
-"""Алгоритм Евклида: проверка b > 0 на каждом tick."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass

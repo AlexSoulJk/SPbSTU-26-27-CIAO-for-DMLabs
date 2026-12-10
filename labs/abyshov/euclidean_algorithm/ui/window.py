@@ -1,4 +1,3 @@
-"""История делений и текущая пара чисел."""
 from __future__ import annotations
 
 import tkinter as tk

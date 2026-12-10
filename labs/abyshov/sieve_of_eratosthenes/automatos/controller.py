@@ -1,5 +1,3 @@
-"""Решето из отчёта: B, min(B), y := x², удаление кратных."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field

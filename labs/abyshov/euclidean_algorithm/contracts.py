@@ -1,4 +1,3 @@
-"""Типизированные данные алгоритма Евклида."""
 from dataclasses import dataclass
 
 

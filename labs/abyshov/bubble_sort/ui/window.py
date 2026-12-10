@@ -1,4 +1,3 @@
-"""Столбчатая визуализация массива и текущего сравнения."""
 from __future__ import annotations
 
 import tkinter as tk

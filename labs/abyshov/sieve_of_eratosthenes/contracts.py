@@ -1,4 +1,3 @@
-"""Типизированные данные решета Эратосфена."""
 from dataclasses import dataclass
 
 

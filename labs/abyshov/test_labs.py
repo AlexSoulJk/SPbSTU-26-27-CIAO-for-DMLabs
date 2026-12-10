@@ -1,4 +1,3 @@
-"""Проверки реальных CIAO Program/Runtime; запуск из корня репозитория."""
 from __future__ import annotations
 
 import math

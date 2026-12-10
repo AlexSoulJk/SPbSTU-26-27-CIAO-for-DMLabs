@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox, ttk
+
+from ciao.visualization.ui import UIErrorInfo
 
 from ..contracts import (
     CalculationMode,
@@ -33,7 +35,7 @@ class BubbleSortWindow(ttk.Frame):
 
         ttk.Label(
             self,
-            text="Массив целых чисел:"
+            text="Массив целых чисел:",
         ).grid(row=0, column=0, sticky="w")
 
         self.values_entry = ttk.Entry(
@@ -131,8 +133,17 @@ class BubbleSortWindow(ttk.Frame):
             )
         )
 
+    def show_error(self, error: UIErrorInfo) -> None:
+        """Отображает структурированную ошибку интерфейса."""
+
+        messagebox.showerror(
+            title=error.title,
+            message=error.message,
+            parent=self,
+        )
+
     def read_start_input(self) -> StartInput:
-        """Считывает исходный массив и выбранный режим."""
+        """Считывает и проверяет исходный массив и выбранный режим."""
 
         raw_values = (
             self.values_var.get()

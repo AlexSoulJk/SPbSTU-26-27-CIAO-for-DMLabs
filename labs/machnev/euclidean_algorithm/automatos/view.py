@@ -34,7 +34,7 @@ class EuclidView(ViewAutomaton[ViewContext]):
     def start(self, request: StartInput) -> None: ...
 
     @required_command
-    def tick(self) -> None: ...
+    def request_step(self) -> None: ...
 
     @required_command
     def reset(self) -> None: ...
@@ -50,10 +50,10 @@ class EuclidView(ViewAutomaton[ViewContext]):
         emits[self.render](Presentation(ctx.data, busy=True))
         emits[self.start](request)
 
-    @action(emits=(render, tick))
+    @action(emits=(render, request_step))
     def forward_next(self, ctx: ViewContext, emits: Emits) -> None:
         emits[self.render](Presentation(ctx.data, busy=True))
-        emits[self.tick]()
+        emits[self.request_step]()
 
     @action(emits=(render, reset))
     def forward_reset(self, ctx: ViewContext, emits: Emits) -> None:
@@ -62,7 +62,11 @@ class EuclidView(ViewAutomaton[ViewContext]):
 
     @guard
     def running(self, ctx: ViewContext, snapshot: Snapshot) -> bool:
-        return snapshot.phase is Phase.RUNNING
+        return snapshot.phase is Phase.RUNNING and snapshot.b > 0
+
+    @guard
+    def checking_zero(self, ctx: ViewContext, snapshot: Snapshot) -> bool:
+        return snapshot.phase is Phase.RUNNING and snapshot.b == 0
 
     @guard
     def finished(self, ctx: ViewContext, snapshot: Snapshot) -> bool:
@@ -74,10 +78,19 @@ class EuclidView(ViewAutomaton[ViewContext]):
         emits[self.render](Presentation(snapshot))
         emits[self.draw_completed]()
 
+    @action(emits=(render, draw_completed))
+    def display_pending(self, ctx: ViewContext, snapshot: Snapshot, emits: Emits) -> None:
+        # Последнее деление уже показано, но Controller ещё проверяет b > 0.
+        ctx.data = snapshot
+        emits[self.render](Presentation(snapshot, busy=True))
+        emits[self.draw_completed]()
+
     on_start = transition(source=idle, event=init_clicked, actions=(forward_start,), target=pending)
     on_next = transition(source=ready, event=next_clicked, actions=(forward_next,), target=pending)
     on_reset_ready = transition(source=ready, event=reset_clicked, actions=(forward_reset,), target=pending)
     on_reset_completed = transition(source=completed, event=reset_clicked, actions=(forward_reset,), target=pending)
+    on_draw_zero = transition(source=pending, event=draw, guard=checking_zero,
+                              actions=(display_pending,), target=pending)
     on_draw_running = transition(source=pending, event=draw, guard=running, actions=(display,), target=ready)
     on_draw_finished = transition(source=pending, event=draw, guard=finished, actions=(display,), target=completed)
     on_draw_idle = transition(source=pending, event=draw, otherwise=True, actions=(display,), target=idle)

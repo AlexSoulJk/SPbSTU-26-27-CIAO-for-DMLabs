@@ -17,7 +17,8 @@ def build_program() -> Lab:
     view = AutomatonObject("view", EuclidView, ViewContext())
     program = Program(objects=(controller, view), connections=(
         Connection((view, EuclidView.start), (controller, EuclidController.start)),
-        Connection((view, EuclidView.tick), (controller, EuclidController.tick)),
+        Connection((view, EuclidView.request_step), (controller, EuclidController.request_step)),
+        Connection((controller, EuclidController.continue_run), (controller, EuclidController.tick)),
         Connection((view, EuclidView.reset), (controller, EuclidController.reset)),
         Connection((controller, EuclidController.draw), (view, EuclidView.draw)),
         Connection((view, EuclidView.draw_completed), (controller, EuclidController.draw_completed)),

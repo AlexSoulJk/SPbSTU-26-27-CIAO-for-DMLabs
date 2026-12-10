@@ -6,6 +6,8 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import messagebox, ttk
 
+from ciao.visualization.ui import UIErrorInfo
+
 from ..contracts import (
     CalculationMode,
     ControlsPresentation,
@@ -179,35 +181,35 @@ class EuclideanWindow(ttk.Frame):
             )
         )
 
+    def show_error(self, error: UIErrorInfo) -> None:
+        """Отображает структурированную ошибку интерфейса."""
+
+        messagebox.showerror(
+            title=error.title,
+            message=error.message,
+            parent=self,
+        )
+
     def read_start_input(self) -> StartInput:
         """Считывает и проверяет исходные данные."""
 
         try:
             a = int(self.a_var.get())
             b = int(self.b_var.get())
-        except ValueError:
-            messagebox.showerror(
-                "Ошибка ввода",
-                "Введите целые числа a и b.",
-                parent=self,
-            )
-            raise ValueError("a и b должны быть целыми числами")
+        except ValueError as error:
+            raise ValueError(
+                "Введите целые числа a и b."
+            ) from error
 
         if a < 0 or b < 0:
-            messagebox.showerror(
-                "Ошибка ввода",
-                "Числа должны быть неотрицательными.",
-                parent=self,
+            raise ValueError(
+                "Числа должны быть неотрицательными."
             )
-            raise ValueError("Числа должны быть неотрицательными")
 
         if a == 0 and b == 0:
-            messagebox.showerror(
-                "Ошибка ввода",
-                "Числа a и b не могут одновременно быть равны нулю.",
-                parent=self,
+            raise ValueError(
+                "Числа a и b не могут одновременно быть равны нулю."
             )
-            raise ValueError("Оба числа не могут быть нулевыми")
 
         mode = CalculationMode(self.mode_var.get())
 

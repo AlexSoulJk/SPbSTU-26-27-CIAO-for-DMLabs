@@ -390,7 +390,8 @@ class DijkstraWindow(ttk.Frame):
 
     def show_error(self, message):
         messagebox.showerror(
-            "Ошибка", str(message),
+            error.title, 
+            error.message, 
             parent=self.winfo_toplevel(),
         )
 

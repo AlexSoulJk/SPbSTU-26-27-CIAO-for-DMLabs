@@ -313,11 +313,11 @@ class IndependentSetWindow(tk.Frame):
             )
 
      def show_error(self, error):
-     messagebox.showerror(
-         error.title, 
-         error.message, 
-         parent=self.winfo_toplevel(),
-     )
+         messagebox.showerror(
+             error.title, 
+             error.message, 
+             parent=self.winfo_toplevel(),
+         )
 
     def read_start_input(self) -> StartInput:
 

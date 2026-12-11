@@ -389,11 +389,11 @@ class DijkstraWindow(ttk.Frame):
             )
 
      def show_error(self, error):
-     messagebox.showerror(
-         error.title, 
-         error.message, 
-         parent=self.winfo_toplevel(),
-     )
+         messagebox.showerror(
+             error.title, 
+             error.message, 
+             parent=self.winfo_toplevel(),
+         )
 
     def read_start_input(self):
         p = self.p_var.get()

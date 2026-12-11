@@ -43,7 +43,6 @@ class BinaryWindow(ttk.Frame):
         self.columnconfigure(1, weight=1)
         self.rowconfigure(0, weight=1)
 
-        # ---------- Left panel ----------
 
         left = ttk.LabelFrame(
             self,
@@ -137,7 +136,6 @@ class BinaryWindow(ttk.Frame):
             pady=4,
         )
 
-        # ---------- Right panel ----------
 
         right = ttk.Frame(self)
 
@@ -202,7 +200,6 @@ class BinaryWindow(ttk.Frame):
                 pady=8,
             )
 
-        # ---------- Bits ----------
 
         bits_panel = ttk.LabelFrame(
             right,
@@ -241,7 +238,6 @@ class BinaryWindow(ttk.Frame):
             xscrollcommand=scroll.set
         )
 
-        # ---------- Table ----------
 
         table_panel = ttk.LabelFrame(
             right,
@@ -356,7 +352,8 @@ class BinaryWindow(ttk.Frame):
 
     def show_error(self, message):
         messagebox.showerror(
-            "Ошибка", str(message),
+            error.title, 
+            error.message, 
             parent=self.winfo_toplevel(),
         )
 

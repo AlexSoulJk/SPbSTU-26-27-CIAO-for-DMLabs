@@ -21,14 +21,25 @@ class Window(ttk.Frame, BaseWindow):
         self.next_button = ttk.Button(self, text="Следующий шаг")
         self.next_button.pack(pady=5)
         self.next_button.state(["disabled"])
+        
+        tables = ttk.Frame(self)
+        tables.pack()
 
-        self.table = ttk.Treeview(self, columns=("step", "ij", "gi", "gj", "m"), show="headings", height=16)
+        self.table = ttk.Treeview(tables, columns=("step", "ij", "gi", "gj", "m"), show="headings", height=16)
         self.table.heading("step", text="Шаг")
         self.table.heading("ij", text="(i, j)")
         self.table.heading("gi", text="G(i)")
         self.table.heading("gj", text="G(j)")
         self.table.heading("m", text="M[i, j]")
-        self.table.pack()
+        for name in ("step", "ij", "gi", "gj", "m"):
+            self.table.column(name, width=80, anchor="center")
+        self.table.pack(side="left", anchor="n")
+
+        self.map_frame = ttk.Frame(tables)
+        self.map_frame.pack(side="left", anchor="n", padx=10)
+
+        self.status = ttk.Label(self)
+        self.status.pack()
 
         self.status = ttk.Label(self)
         self.status.pack()
@@ -58,6 +69,14 @@ class Window(ttk.Frame, BaseWindow):
                     code = "".join("1" if bit else "0" for bit in M[i][j])
                     half = len(code) // 2
                     self.table.insert("", "end", values=(step, f"({i}, {j})", code[:half], code[half:], code))
+                rows = len(M)
+
+        for label in self.map_frame.winfo_children():
+            label.destroy()
+        for i in range(len(M)):
+            for j in range(len(M[i])):
+                code = "".join("1" if bit else "0" for bit in M[i][j])
+                tk.Label(self.map_frame, text=code, width=6, relief="solid").grid(row=i, column=j)
 
     def show_error(self, error: UIErrorInfo) -> None:
         messagebox.showerror(error.title, error.message, parent=self)

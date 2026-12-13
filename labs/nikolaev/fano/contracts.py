@@ -36,6 +36,7 @@ class FanoSnapshot:
     finished: bool
     split_left: tuple = ()
     split_right: tuple = ()
+    ticks: int = 0
 
 
 @dataclass(frozen=True)
@@ -53,3 +54,4 @@ class ControlsPresentation:
     init_enabled: bool
     next_enabled: bool
     inputs_enabled: bool
+    run_enabled: bool

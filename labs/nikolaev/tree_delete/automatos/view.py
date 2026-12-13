@@ -43,6 +43,9 @@ class TreeDeleteView(ViewAutomaton[ViewContext]):
     @provided_command(external=True)
     def next_clicked(self) -> None: ...
 
+    @provided_command(external=True)
+    def run_clicked(self) -> None: ...
+
     @provided_command
     def draw(self, snapshot: TreeSnapshot) -> None: ...
 
@@ -122,15 +125,15 @@ class TreeDeleteView(ViewAutomaton[ViewContext]):
 
     @staticmethod
     def _busy_controls(ctx: ViewContext) -> ControlsPresentation:
-        return ControlsPresentation(False, False, False)
+        return ControlsPresentation(False, False, False, False)
 
     @staticmethod
     def _ready_controls(ctx: ViewContext) -> ControlsPresentation:
-        return ControlsPresentation(True, True, False)
+        return ControlsPresentation(False, True, False, True)
 
     @staticmethod
     def _completed_controls(ctx: ViewContext) -> ControlsPresentation:
-        return ControlsPresentation(True, False, True)
+        return ControlsPresentation(True, False, True, False)
 
     @action(emits=(start, render_data, render_controls, render_status))
     def publish_start(
@@ -163,6 +166,12 @@ class TreeDeleteView(ViewAutomaton[ViewContext]):
         ctx: ViewContext,
         emits: Emits,
     ) -> None:
+        emits[self.ret_comp]()
+        emits[self.render_controls](self._busy_controls(ctx))
+
+    @action(emits=(ret_comp, render_controls))
+    def publish_run(self, ctx: ViewContext, emits: Emits) -> None:
+        ctx.mode = CalculationMode.RUN_TO_COMPLETION
         emits[self.ret_comp]()
         emits[self.render_controls](self._busy_controls(ctx))
 
@@ -229,6 +238,13 @@ class TreeDeleteView(ViewAutomaton[ViewContext]):
         source=ready,
         event=next_clicked,
         actions=(publish_continue,),
+        target=running,
+    )
+
+    on_ready_run = transition(
+        source=ready,
+        event=run_clicked,
+        actions=(publish_run,),
         target=running,
     )
 

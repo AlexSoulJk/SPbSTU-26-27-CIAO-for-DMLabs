@@ -1,5 +1,4 @@
 
-"""Графический запуск Фано через TkConnection."""
 
 import tkinter as tk
 
@@ -39,13 +38,7 @@ def main():
 
     connection.bind_event(
         window.run_button,
-        (sample.view, FanoView.init_clicked),
-        payload_source=FactoryPayloadSource(
-            StartInput,
-            lambda: window.read_start_input(
-                CalculationMode.RUN_TO_COMPLETION
-            ),
-        ),
+        (sample.view, FanoView.run_clicked),
     )
 
     connection.bind_event(

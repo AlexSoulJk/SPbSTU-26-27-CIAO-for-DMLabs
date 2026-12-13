@@ -35,6 +35,7 @@ class ControllerContext(AutomatonContext):
     phase: str = "idle"
     message: str = "Ожидание запуска"
     finished: bool = False
+    ticks: int = 0
 
 
 class Controller(ControllerAutomaton[ControllerContext]):
@@ -86,6 +87,7 @@ class Controller(ControllerAutomaton[ControllerContext]):
         ctx.current = None
         ctx.found = None
         ctx.finished = False
+        ctx.ticks = 0
         ctx.phase = "start"
         ctx.message = "Исходное дерево построено"
 
@@ -120,6 +122,7 @@ class Controller(ControllerAutomaton[ControllerContext]):
 
     @action(text="перейти к левому потомку")
     def move_left(self, ctx: ControllerContext) -> None:
+        ctx.ticks += 1
         old = ctx.current.key
         ctx.current = ctx.current.left
         ctx.phase = "search"
@@ -127,6 +130,7 @@ class Controller(ControllerAutomaton[ControllerContext]):
 
     @action(text="перейти к правому потомку")
     def move_right(self, ctx: ControllerContext) -> None:
+        ctx.ticks += 1
         old = ctx.current.key
         ctx.current = ctx.current.right
         ctx.phase = "search"
@@ -134,12 +138,14 @@ class Controller(ControllerAutomaton[ControllerContext]):
 
     @action(text="узел найден")
     def mark_found(self, ctx: ControllerContext) -> None:
+        ctx.ticks += 1
         ctx.found = ctx.current
         ctx.phase = "found"
         ctx.message = f"Узел {ctx.key} найден"
 
     @action(text="ключ не найден")
     def mark_missing(self, ctx: ControllerContext) -> None:
+        ctx.ticks += 1
         ctx.phase = "not_found"
         ctx.message = f"Узел {ctx.key} не найден"
         ctx.finished = True
@@ -169,7 +175,7 @@ class Controller(ControllerAutomaton[ControllerContext]):
     @action(text="удалить найденный узел")
     def delete_node(self, ctx: ControllerContext) -> None:
         node = ctx.found
-
+        ctx.ticks += 1
         if node is None:
             ctx.finished = True
             return
@@ -231,6 +237,7 @@ class Controller(ControllerAutomaton[ControllerContext]):
                 phase=ctx.phase,
                 message=ctx.message,
                 finished=ctx.finished,
+                ticks=ctx.ticks,
             )
         )
 

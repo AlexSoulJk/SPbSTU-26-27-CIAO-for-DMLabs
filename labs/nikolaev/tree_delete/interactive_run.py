@@ -1,5 +1,4 @@
 
-"""Tkinter-запуск TreeDelete через CIAO bindings."""
 
 from __future__ import annotations
 
@@ -34,11 +33,7 @@ def _bind_window(
 
     connection.bind_event(
         window.run_button,
-        (view, TreeDeleteView.init_clicked),
-        payload_source=FactoryPayloadSource(
-            StartInput,
-            lambda: window.read_start_input(CalculationMode.RUN_TO_COMPLETION),
-        ),
+        (view, TreeDeleteView.run_clicked),
     )
 
     connection.bind_event(

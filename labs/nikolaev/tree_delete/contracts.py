@@ -25,6 +25,7 @@ class TreeSnapshot:
     phase: str
     message: str
     finished: bool
+    ticks: int = 0
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,7 @@ class ControlsPresentation:
     init_enabled: bool
     next_enabled: bool
     inputs_enabled: bool
+    run_enabled: bool
 
 
 @dataclass(frozen=True)

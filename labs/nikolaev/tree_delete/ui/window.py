@@ -1,9 +1,7 @@
-
-"""Tkinter-окно лабораторной «Удаление узла из дерева поиска»."""
-
 from __future__ import annotations
-
+from ciao.visualization import UIErrorInfo
 import tkinter as tk
+from tkinter import messagebox
 
 from ..contracts import (
     CalculationMode,
@@ -48,12 +46,14 @@ class TreeDeleteWindow(tk.Frame):
         self.next_button = tk.Button(
             buttons,
             text="Следующий шаг",
+            state=tk.DISABLED,
         )
         self.next_button.pack(side=tk.LEFT, padx=5)
 
         self.run_button = tk.Button(
             buttons,
             text="Выполнить до конца",
+            state=tk.DISABLED,
         )
         self.run_button.pack(side=tk.LEFT, padx=5)
 
@@ -64,6 +64,14 @@ class TreeDeleteWindow(tk.Frame):
             padx=10,
         )
         self.status.pack(fill=tk.X)
+
+        self.ticks_label = tk.Label(
+            self,
+            text="Вычислительные такты: 0",
+            anchor="w",
+            padx=10,
+        )
+        self.ticks_label.pack(fill=tk.X)
 
         self.canvas = tk.Canvas(
             self,
@@ -78,15 +86,30 @@ class TreeDeleteWindow(tk.Frame):
         )
 
     def read_start_input(self, mode: CalculationMode) -> StartInput:
-        values = tuple(
-            int(value.strip())
-            for value in self.values_entry.get().split(",")
-            if value.strip()
-        )
-        key = int(self.key_entry.get())
+        raw_values = self.values_entry.get().strip()
+        raw_key = self.key_entry.get().strip()
+
+        try:
+            values = tuple(
+                int(value.strip())
+                for value in raw_values.split(",")
+                if value.strip()
+            )
+        except ValueError:
+            raise ValueError(
+                "Значения дерева должны быть целыми числами, "
+                "разделёнными запятыми."
+            ) from None
+
+        try:
+            key = int(raw_key)
+        except ValueError:
+            raise ValueError(
+                "Ключ для удаления должен быть целым числом."
+            ) from None
 
         if not values:
-            raise ValueError("Введите хотя бы одно значение.")
+            raise ValueError("Введите хотя бы одно значение для дерева.")
 
         if len(set(values)) != len(values):
             raise ValueError("Значения дерева не должны повторяться.")
@@ -98,7 +121,11 @@ class TreeDeleteWindow(tk.Frame):
         )
 
     def render_data(self, presentation: DataPresentation) -> None:
-        self.draw(presentation.snapshot)
+        snapshot = presentation.snapshot
+        self.draw(snapshot)
+        self.ticks_label.config(
+            text=f"Вычислительные такты: {snapshot.ticks}"
+        )
 
     def render_status(self, presentation: StatusPresentation) -> None:
         self.status.config(text=presentation.text)
@@ -111,7 +138,7 @@ class TreeDeleteWindow(tk.Frame):
             state=tk.NORMAL if presentation.init_enabled else tk.DISABLED
         )
         self.run_button.config(
-            state=tk.NORMAL if presentation.init_enabled else tk.DISABLED
+            state=tk.NORMAL if presentation.run_enabled else tk.DISABLED
         )
         self.next_button.config(
             state=tk.NORMAL if presentation.next_enabled else tk.DISABLED
@@ -203,3 +230,10 @@ class TreeDeleteWindow(tk.Frame):
                 text=str(key),
                 font=("Arial", 12, "bold"),
             )
+
+    def show_error(self, error: UIErrorInfo) -> None:
+        messagebox.showerror(
+            error.title,
+            error.message,
+            parent=self,
+        )

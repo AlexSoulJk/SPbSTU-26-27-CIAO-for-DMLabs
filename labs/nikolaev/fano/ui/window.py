@@ -1,6 +1,5 @@
-
-"""Tkinter-интерфейс лабораторной работы Фано."""
-
+from ciao.visualization import UIErrorInfo
+import math
 import tkinter as tk
 from tkinter import ttk, messagebox
 
@@ -22,7 +21,6 @@ class FanoWindow(tk.Frame):
         self._build_interface()
 
     def _build_interface(self):
-        # Исходные данные
         input_frame = ttk.LabelFrame(
             self,
             text="Исходные символы и вероятности",
@@ -48,29 +46,30 @@ class FanoWindow(tk.Frame):
             "A, 0.4\nB, 0.3\nC, 0.2\nD, 0.1",
         )
 
-        # Кнопки управления
         buttons = ttk.Frame(self)
         buttons.pack(fill=tk.X, pady=(0, 8))
 
         self.start_button = ttk.Button(
             buttons,
             text="Построить пошагово",
+            state=tk.NORMAL,
         )
         self.start_button.pack(side=tk.LEFT, padx=(0, 5))
 
         self.next_button = ttk.Button(
             buttons,
             text="Следующий шаг",
+            state=tk.DISABLED,
         )
         self.next_button.pack(side=tk.LEFT, padx=5)
 
         self.run_button = ttk.Button(
             buttons,
             text="Выполнить до конца",
+            state=tk.DISABLED,
         )
         self.run_button.pack(side=tk.LEFT, padx=5)
 
-        # Статус
         status_frame = ttk.LabelFrame(
             self,
             text="Ход алгоритма",
@@ -87,7 +86,6 @@ class FanoWindow(tk.Frame):
         )
         self.status_label.pack(fill=tk.X)
 
-        # Текущие группы
         groups_frame = ttk.LabelFrame(
             self,
             text="Текущее разделение группы",
@@ -138,7 +136,6 @@ class FanoWindow(tk.Frame):
         )
         self.right_group_label.pack(anchor=tk.W)
 
-        # Основная область
         content = ttk.PanedWindow(
             self,
             orient=tk.HORIZONTAL,
@@ -160,7 +157,6 @@ class FanoWindow(tk.Frame):
         content.add(tree_frame, weight=3)
         content.add(table_frame, weight=2)
 
-        # Дерево
         self.canvas = tk.Canvas(
             tree_frame,
             background="white",
@@ -175,7 +171,6 @@ class FanoWindow(tk.Frame):
             self._on_canvas_resize,
         )
 
-        # Таблица
         table_container = ttk.Frame(table_frame)
         table_container.pack(fill=tk.BOTH, expand=True)
 
@@ -226,7 +221,6 @@ class FanoWindow(tk.Frame):
         self.table.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
 
-        # Средняя длина
         bottom_frame = ttk.LabelFrame(
             self,
             text="Результат",
@@ -241,10 +235,15 @@ class FanoWindow(tk.Frame):
         )
         self.average_label.pack(anchor=tk.W)
 
-    # ---------------------------------------------------------
-    # Ввод данных
-    # ---------------------------------------------------------
+        self.ticks_label = ttk.Label(
+            status_frame,
+            text="Вычислительные такты: 0",
+            font=("Arial", 10, "bold"),
+        )
+        self.ticks_label.pack(anchor=tk.W, pady=(5, 0))
 
+
+    
     def read_start_input(
         self,
         mode: CalculationMode,
@@ -275,22 +274,30 @@ class FanoWindow(tk.Frame):
 
             symbol = parts[0].strip()
 
-            try:
-                probability = float(parts[1].strip())
-            except ValueError:
-                raise ValueError(
-                    f"Некорректная вероятность в строке {line_number}."
-                )
-
             if not symbol:
                 raise ValueError(
                     f"Не указан символ в строке {line_number}."
                 )
 
+            try:
+                probability = float(parts[1].strip())
+            except ValueError:
+                raise ValueError(
+                    f"Некорректная вероятность в строке {line_number}. "
+                    "Введите число, например 0.4."
+                )
+
+            if not math.isfinite(probability):
+                raise ValueError(
+                    f"Вероятность символа {symbol} "
+                    "должна быть конечным числом. "
+                    "Значения nan и inf недопустимы."
+                )
+
             if probability <= 0:
                 raise ValueError(
-                    f"Вероятность в строке {line_number} "
-                    "должна быть положительной."
+                    f"Вероятность символа {symbol} "
+                    "должна быть больше нуля."
                 )
 
             symbols.append((symbol, probability))
@@ -303,18 +310,32 @@ class FanoWindow(tk.Frame):
         if len(names) != len(set(names)):
             raise ValueError("Символы не должны повторяться.")
 
+        total = sum(probability for _, probability in symbols)
+
+        if not math.isfinite(total):
+            raise ValueError(
+                "Сумма вероятностей слишком велика "
+                "и не может быть обработана."
+            )
+
+        if total <= 0:
+            raise ValueError(
+                "Сумма вероятностей должна быть больше нуля."
+            )
+
         return StartInput(
             symbols=tuple(symbols),
             mode=mode,
         )
 
-    # ---------------------------------------------------------
-    # Отображение данных
-    # ---------------------------------------------------------
 
     def render_data(self, presentation: DataPresentation):
         snapshot = presentation.snapshot
         self._last_snapshot = snapshot
+
+        self.ticks_label.config(
+            text=f"Вычислительные такты: {snapshot.ticks}"
+        )
 
         self.table.delete(*self.table.get_children())
 
@@ -369,7 +390,7 @@ class FanoWindow(tk.Frame):
         self.run_button.config(
             state=(
                 tk.NORMAL
-                if presentation.init_enabled
+                if presentation.run_enabled
                 else tk.DISABLED
             ),
         )
@@ -401,9 +422,7 @@ class FanoWindow(tk.Frame):
         else:
             self.right_group_label.config(text="—")
 
-    # ---------------------------------------------------------
-    # Средняя длина кода
-    # ---------------------------------------------------------
+ 
 
     def _update_average(self, snapshot: FanoSnapshot):
         if not snapshot.finished:
@@ -432,22 +451,16 @@ class FanoWindow(tk.Frame):
             ),
         )
 
-    # ---------------------------------------------------------
-    # Перерисовка дерева при изменении размера
-    # ---------------------------------------------------------
+    def _on_canvas_resize(self, event):
+        self.canvas.configure(
+            scrollregion=self.canvas.bbox("all")
+        )
 
-    def _on_canvas_resize(self, _event):
-        if self._last_snapshot is not None:
-            self._draw_tree(self._last_snapshot)
 
-    # ---------------------------------------------------------
-    # Дерево кодирования
-    # ---------------------------------------------------------
-
-    def show_error(self, error):
+    def show_error(self, error: UIErrorInfo) -> None:
         messagebox.showerror(
-            "Ошибка алгоритма Фано",
-            str(error),
+            error.title,
+            error.message,
             parent=self,
         )
 
@@ -469,7 +482,6 @@ class FanoWindow(tk.Frame):
         width = max(self.canvas.winfo_width(), 450)
         height = max(self.canvas.winfo_height(), 300)
 
-        # Не назначенные символы отображаем отдельно.
         assigned = [
             (symbol, probability, code)
             for symbol, probability, code in symbols
@@ -509,7 +521,6 @@ class FanoWindow(tk.Frame):
 
             return
 
-        # Создаём префиксное дерево.
         nodes = {""}
 
         for _, _, code in assigned:
@@ -521,7 +532,6 @@ class FanoWindow(tk.Frame):
             default=1,
         )
 
-        # Координаты листьев распределяются равномерно.
         leaf_x = {}
 
         for index, (symbol, probability, code) in enumerate(assigned):
@@ -562,7 +572,6 @@ class FanoWindow(tk.Frame):
                 top + depth * y_step,
             )
 
-        # Рёбра дерева.
         for prefix in sorted(
             nodes,
             key=lambda value: (len(value), value),
@@ -596,7 +605,6 @@ class FanoWindow(tk.Frame):
                 fill="#2457a6",
             )
 
-        # Внутренние узлы.
         for prefix in sorted(
             nodes,
             key=lambda value: (len(value), value),
@@ -623,8 +631,6 @@ class FanoWindow(tk.Frame):
                 font=("Arial", 8),
             )
 
-        # Листья: если несколько символов пока имеют один код,
-        # показываем их вместе, не накладывая друг на друга.
         for code, xs in leaf_x.items():
             x = sum(xs) / len(xs)
             y = top + len(code) * y_step
@@ -659,7 +665,6 @@ class FanoWindow(tk.Frame):
                 font=("Arial", 9, "bold"),
             )
 
-        # Символы, для которых код ещё не назначен.
         if unassigned:
             text = "Ещё не разделены: " + ", ".join(
                 symbol for symbol, _, _ in unassigned

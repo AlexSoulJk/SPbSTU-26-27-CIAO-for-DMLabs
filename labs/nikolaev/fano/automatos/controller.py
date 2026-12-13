@@ -1,5 +1,6 @@
-
 from __future__ import annotations
+
+import math
 
 from dataclasses import dataclass
 
@@ -28,6 +29,7 @@ class ControllerContext(AutomatonContext):
     finished: bool = False
     split_left: tuple[str, ...] = ()
     split_right: tuple[str, ...] = ()
+    ticks: int = 0
 
 
 class Controller(ControllerAutomaton[ControllerContext]):
@@ -74,10 +76,21 @@ class Controller(ControllerAutomaton[ControllerContext]):
         for symbol, probability in data:
             if not symbol.strip():
                 raise ValueError("Символ не может быть пустым")
+
+            if not math.isfinite(probability):
+                raise ValueError(
+                    f"Вероятность символа {symbol} должна быть конечным числом"
+                )
+
             if probability <= 0:
-                raise ValueError("Вероятности должны быть положительными")
+                raise ValueError(
+                    f"Вероятность символа {symbol} должна быть больше нуля"
+                )
 
         total = sum(probability for _, probability in data)
+
+        if not math.isfinite(total):
+            raise ValueError("Сумма вероятностей должна быть конечным числом")
 
         if total <= 0:
             raise ValueError("Сумма вероятностей должна быть больше нуля")
@@ -103,6 +116,7 @@ class Controller(ControllerAutomaton[ControllerContext]):
         ctx.message = "Символы отсортированы по убыванию вероятности"
         ctx.split_left = ()
         ctx.split_right = ()
+        ctx.ticks = 0
 
         if len(ctx.items) == 1:
             ctx.items[0]["code"] = "0"
@@ -159,6 +173,7 @@ class Controller(ControllerAutomaton[ControllerContext]):
 
         ctx.split_left = left_symbols
         ctx.split_right = right_symbols
+        ctx.ticks += 1
         ctx.phase = "split"
         ctx.message = (
             f"Левая группа: {', '.join(left_symbols)}; "
@@ -196,6 +211,7 @@ class Controller(ControllerAutomaton[ControllerContext]):
                 finished=ctx.finished,
                 split_left=ctx.split_left,
                 split_right=ctx.split_right,
+                ticks=ctx.ticks,
             )
         )
 

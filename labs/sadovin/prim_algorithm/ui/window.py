@@ -59,21 +59,21 @@ class Window(ttk.Frame, BaseWindow):
         self.n = int(self.n_input.get())
         self.C = [[float('+inf') for _ in range(self.n)] for _ in range(self.n)]
         self.draw(set(), set())
-
     def add_edge(self) -> None:
         try:
             u, v, w = self.edge_input.get().split()
             u, v, w = int(u), int(v), float(w)
         except ValueError:
-            messagebox.showerror("Ошибка", "Введите ребро в виде: i j вес", parent=self)
+            messagebox.showerror("Ошибка", "Введите в виде: индекс индекс вес", parent=self)
             return
         if not (0 <= u < self.n and 0 <= v < self.n) or u == v or w < 0:
-            messagebox.showerror("Ошибка", "Неверные вершины/вес", parent=self)
+            messagebox.showerror("Ошибка", "Неверные вершины или вес", parent=self)
             return
         if self.C[u][v] != math.inf:
             messagebox.showerror("Ошибка", "Такое ребро уже есть", parent=self)
             return
-        self.C[u][v] = self.C[v][u] = w
+        self.C[u][v] = w
+        self.C[v][u] = w
         self.edge_input.delete(0, "end")
         self.draw(set(), set())
 

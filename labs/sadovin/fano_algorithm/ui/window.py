@@ -37,11 +37,9 @@ class Window(ttk.Frame, BaseWindow):
         try:
             P = sorted((float(x) for x in text.split()), reverse=True)
         except ValueError:
-            messagebox.showerror("Ошибка", "Вводите только числа через пробел", parent=self)
-            raise
+            raise ValueError("Вводите только числа через пробел")
         if len(P) < 2:
-            messagebox.showerror("Ошибка", "Нужно минимум два числа", parent=self)
-            raise
+            raise ValueError("Необходимо не меньше 2 чисел")
         if sum(P) > 1.000001:
             s = sum(P)
             P = [d/s for d in P]

@@ -37,11 +37,9 @@ class Window(ttk.Frame, BaseWindow):
         try:
             n = int(self.n_input.get())
         except ValueError:
-            messagebox.showerror("Ошибка", "n должно быть целым числом", parent=self)
-            raise
+            raise ValueError("n должно быть целым числом")
         if n < 1:
-            messagebox.showerror("Ошибка", "n должно быть не меньше 2", parent=self)
-            raise
+            raise ValueError("n должно быть не меньше 2")
         return StartInput(n)
 
     def show_cell(self, snapshot: Snapshot) -> None:

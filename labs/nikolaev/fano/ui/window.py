@@ -403,9 +403,6 @@ class FanoWindow(tk.Frame):
             ),
         )
 
-    # ---------------------------------------------------------
-    # Отображение текущего разделения
-    # ---------------------------------------------------------
 
     def _update_groups(self, snapshot: FanoSnapshot):
         if snapshot.split_left:

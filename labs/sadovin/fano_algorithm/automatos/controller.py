@@ -33,6 +33,7 @@ class ControllerContext(AutomatonContext):
     k: int = 0
     m: int = 0
     i: int = 0
+    ticks: int = 0
 
 class Controller(ControllerAutomaton[ControllerContext]):
     idle = State(initial=True)
@@ -40,8 +41,11 @@ class Controller(ControllerAutomaton[ControllerContext]):
     wait_med = State()
     wait_dr = State()
     fill = State()
-    finish = State(final=True)
+    finish = State()
 
+    @provided_command
+    def reset(self) -> None: ...
+    
     @provided_command(external=True)
     def start(self, request: StartInput) -> None: ...
 
@@ -52,7 +56,7 @@ class Controller(ControllerAutomaton[ControllerContext]):
     def ret_comp(self) -> None: ...
 
     @provided_command
-    def ret_med(self, m: int) -> None: ...
+    def ret_med(self, m: int, ticks: int) -> None: ...
 
     @required_command(text="tick")
     def emit_tick(self) -> None: ...
@@ -80,6 +84,7 @@ class Controller(ControllerAutomaton[ControllerContext]):
 
     @action(text="sp := 1, Sb[1] := 1, SE[1] := n, SK[1] := 0")
     def init_all(self, ctx: ControllerContext, request: StartInput) -> None:
+        ctx.ticks = 0
         ctx.P = request.P
         ctx.sp = 0
         ctx.n = len(request.P)
@@ -111,9 +116,10 @@ class Controller(ControllerAutomaton[ControllerContext]):
         ctx.sp -= 1
 
     @action(text="i := b")
-    def init_i(self, ctx: ControllerContext, m: int) -> None:
+    def init_i(self, ctx: ControllerContext, m: int, ticks: int) -> None:
         ctx.i = ctx.b
         ctx.m = m
+        ctx.ticks += ticks
 
     @action(text="i := i + 1")
     def next_i(self, ctx: ControllerContext) -> None:
@@ -134,14 +140,15 @@ class Controller(ControllerAutomaton[ControllerContext]):
     
     @action(emit=final_draw)
     def call_final_draw(self, ctx: ControllerContext, emit: Emit) -> None:
-        emit(SnapshotDraw(ctx.k, ctx.b, ctx.e, ctx.m, ctx.P, ctx.C, ctx.ell))
+        emit(SnapshotDraw(ctx.k, ctx.b, ctx.e, ctx.m, ctx.P, ctx.C, ctx.ell, ctx.ticks))
     @action(emit=draw)
     def call_draw(self, ctx: ControllerContext, emit: Emit) -> None:
-        emit(SnapshotDraw(ctx.k, ctx.b, ctx.e, ctx.m, ctx.P, ctx.C, ctx.ell))
+        emit(SnapshotDraw(ctx.k, ctx.b, ctx.e, ctx.m, ctx.P, ctx.C, ctx.ell, ctx.ticks))
         #print("draw", ctx.b, ctx.e, ctx.m, ctx.sp, ctx.SB, ctx.SE)
 
     @action(emit=emit_tick)
     def schedule_tick(self, ctx: ControllerContext, emit: Emit) -> None:
+        ctx.ticks += 1
         emit()
 
     on_start = transition(
@@ -196,6 +203,16 @@ class Controller(ControllerAutomaton[ControllerContext]):
         event = ret_comp,
         actions=(schedule_tick,),
         target=pop
+    )
+    on_reset_wait = transition(
+        source=wait_dr, 
+        event=reset, 
+        target=idle
+    )
+    on_reset_finish = transition(
+        source=finish, 
+        event=reset, 
+        target=idle
     )
 
 

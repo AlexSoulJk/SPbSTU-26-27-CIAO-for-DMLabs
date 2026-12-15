@@ -28,6 +28,7 @@ class MedContext(AutomatonContext):
     e: int = 0
     i: int = 0
     m: int = 0
+    ticks: int = 0
 
 class MedController(ControllerAutomaton[MedContext]):
     idle = State(initial=True)
@@ -41,7 +42,7 @@ class MedController(ControllerAutomaton[MedContext]):
     def med(self, req: SnapshotMed) -> None: ...
 
     @required_command(text="ret_med(m)")
-    def ret_med(self, m: int) -> None: ...
+    def ret_med(self, m: int, ticks: int) -> None: ...
 
     @required_command(text="tick")
     def emit_tick(self) -> None: ...
@@ -56,6 +57,7 @@ class MedController(ControllerAutomaton[MedContext]):
 
     @action(text="Sb := 0, i := b")
     def init_all(self, ctx: MedContext, req: SnapshotMed) -> None:
+        ctx.ticks = 0
         ctx.Se = 0
         ctx.b = req.b
         ctx.e = req.e
@@ -85,10 +87,11 @@ class MedController(ControllerAutomaton[MedContext]):
 
     @action(emit=ret_med, text="ret_med(m)")
     def rep_exit(self, ctx: MedContext, emit: Emit) -> None:
-        emit(ctx.m + 1)
+        emit(ctx.m + 1, ctx.ticks)
 
     @action(emit=emit_tick)
     def schedule_tick(self, ctx: MedContext, emit: Emit) -> None:
+        ctx.ticks += 1
         emit()
     
     on_start = transition(

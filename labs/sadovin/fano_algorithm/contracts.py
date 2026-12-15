@@ -17,6 +17,7 @@ class SnapshotDraw:
     P: list[float]
     C: list[list[bool | None]]
     ell: list[int]
+    ticks: int
 
 @dataclass(frozen=True, slots=True)
 class SnapshotMed:

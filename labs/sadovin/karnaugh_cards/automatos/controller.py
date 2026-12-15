@@ -27,6 +27,7 @@ class ControllerContext(AutomatonContext):
     c: int = 0
     i: int = 0
     j: int = 0
+    ticks: int = 0
 
 
 class Controller(ControllerAutomaton[ControllerContext]):
@@ -34,7 +35,10 @@ class Controller(ControllerAutomaton[ControllerContext]):
     for_i = State()
     for_j = State()
     wait = State()
-    finish = State(final=True)
+    finish = State()
+
+    @provided_command
+    def reset(self) -> None: ...
 
     @provided_command(external=True)
     def start(self, request: StartInput) -> None: ...
@@ -61,6 +65,7 @@ class Controller(ControllerAutomaton[ControllerContext]):
 
     @action(text="k := n div 2, r := 2^k, c := 2^(k + n mod 2), i := 0")
     def init_all(self, ctx: ControllerContext, request: StartInput) -> None:
+        ctx.ticks = 0
         ctx.n = request.n
         ctx.k = ctx.n // 2
         ctx.r = 2**ctx.k 
@@ -93,12 +98,23 @@ class Controller(ControllerAutomaton[ControllerContext]):
 
     @action(emit=emit_tick)
     def schedule_tick(self, ctx: ControllerContext, emit: Emit) -> None:
+        ctx.ticks += 1
         emit()
 
     @action(emit=draw)
     def publish_step(self, ctx: ControllerContext, emit: Emit) -> None:
-        emit(Snapshot(ctx.i, ctx.j, ctx.val, ctx.M))
+        emit(Snapshot(ctx.i, ctx.j, ctx.val, ctx.M, ctx.ticks))
 
+    on_reset_wait = transition(
+        source=wait, 
+        event=reset, 
+        target=idle
+    )
+    on_reset_finish = transition(
+        source=finish, 
+        event=reset, 
+        target=idle
+    )
     on_start = transition(
         source=idle,
         event=start,

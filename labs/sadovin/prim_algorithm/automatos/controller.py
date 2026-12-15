@@ -31,6 +31,7 @@ class ControllerContext(AutomatonContext):
     i: int = 0
     j: int = 0
     w: int = 0
+    ticks: int = 0
 
 
 class Controller(ControllerAutomaton[ControllerContext]):
@@ -43,7 +44,10 @@ class Controller(ControllerAutomaton[ControllerContext]):
     compare = State()
     update = State()
     relax = State()
-    finish = State(final=True)
+    finish = State()
+
+    @provided_command
+    def reset(self) -> None: ...
 
     @provided_command(external=True)
     def start(self, request: StartInput) -> None: ...
@@ -59,7 +63,6 @@ class Controller(ControllerAutomaton[ControllerContext]):
 
     @required_command(text="draw(i, S, T, a, b)")
     def draw(self, snapshot: Snapshot) -> None: ...
-
 
     @guard(text="j <= p")
     def j_in_range(self, ctx: ControllerContext) -> bool:
@@ -84,6 +87,9 @@ class Controller(ControllerAutomaton[ControllerContext]):
 
     @action(text="S:= {u}, T := nill, i := 0, j := 1")
     def init_all(self, ctx: ControllerContext, request: StartInput) -> None:
+        ctx.S.clear()
+        ctx.T.clear()
+        ctx.ticks = 0
         ctx.C = request.C
         ctx.p = len(request.C)
         ctx.a = [-1 for _ in range(ctx.p)]
@@ -143,12 +149,23 @@ class Controller(ControllerAutomaton[ControllerContext]):
 
     @action(emit=emit_tick)
     def schedule_tick(self, ctx: ControllerContext, emit: Emit) -> None:
+        ctx.ticks += 1
         emit()
 
     @action(emit=draw)
     def publish_step(self, ctx: ControllerContext, emit: Emit) -> None:
-        emit(Snapshot(ctx.i, ctx.S, ctx.T, ctx.a, ctx.b))
+        emit(Snapshot(ctx.i, ctx.S, ctx.T, ctx.a, ctx.b, ctx.ticks))
 
+    on_reset_wait = transition(
+        source=wait, 
+        event=reset, 
+        target=idle
+    )
+    on_reset_finish = transition(
+        source=finish, 
+        event=reset, 
+        target=idle
+    )
     on_start = transition(
         source=idle,
         event=start,

@@ -29,7 +29,6 @@ class ViewContext(AutomatonContext):
     ell: list[int] = field(default_factory=list)
     run: bool = False
     ticks: int = 0
-    gticks: int = 0
 
 class View(ViewAutomaton[ViewContext]):
     wait = State(initial=True)
@@ -76,8 +75,7 @@ class View(ViewAutomaton[ViewContext]):
 
     @action
     def init_all(self, ctx: ViewContext, req: SnapshotDraw) -> None:
-        ctx.gticks = req.ticks
-        ctx.ticks += 1
+        ctx.ticks = req.ticks
         ctx.k = req.k
         ctx.b = req.b
         ctx.e = req.e
@@ -89,11 +87,10 @@ class View(ViewAutomaton[ViewContext]):
 
     @action(emit=show)
     def wait_shown(self, ctx: ViewContext, emit: Emit) -> None:
-        emit(SnapshotDraw(ctx.k, ctx.b, ctx.e, ctx.m, ctx.P, ctx.C, ctx.ell, ctx.ticks + ctx.gticks))
+        emit(SnapshotDraw(ctx.k, ctx.b, ctx.e, ctx.m, ctx.P, ctx.C, ctx.ell, ctx.ticks))
 
     @action(emit=ret_comp)
     def shown_wait(self, ctx: ViewContext, emit: Emit) -> None:
-        ctx.ticks += 1
         emit()
 
     @action(emit=show_final)

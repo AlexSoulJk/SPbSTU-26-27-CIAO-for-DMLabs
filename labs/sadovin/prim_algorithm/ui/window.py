@@ -40,10 +40,19 @@ class Window(ttk.Frame, BaseWindow):
 
         self.init_button = ttk.Button(right, text="Начать")
         self.init_button.pack(pady=5)
+
         self.next_button = ttk.Button(right, text="Следующий шаг")
         self.next_button.pack(pady=5)
         self.next_button.state(["disabled"])
 
+        self.end_button = ttk.Button(right, text="До конца")
+        self.end_button.pack(pady=5)
+        self.end_button.state(["disabled"])
+
+        self.reset_button = ttk.Button(right, text="Сброс")
+        self.reset_button.pack(pady=5)
+        self.reset_button.state(["disabled"])
+   
         self.table = ttk.Treeview(right, columns=("v", "a", "b"), show="headings", height=12)
         self.table.heading("v", text="v")
         self.table.heading("a", text="a[v]")
@@ -56,9 +65,17 @@ class Window(ttk.Frame, BaseWindow):
         self.status.pack(pady=5)
 
     def create_graph(self) -> None:
-        self.n = int(self.n_input.get())
+        try:
+            self.n = int(self.n_input.get())
+        except ValueError:
+            messagebox.showerror("Ошибка", "n должно быть целым чисчлом")
+            return
+        if self.n < 2:
+            messagebox.showerror("Ошибка", "n должно быть не меньше 2")
+            return
         self.C = [[float('+inf') for _ in range(self.n)] for _ in range(self.n)]
         self.draw(set(), set())
+
     def add_edge(self) -> None:
         try:
             u, v, w = self.edge_input.get().split()
@@ -97,8 +114,6 @@ class Window(ttk.Frame, BaseWindow):
             self.canvas.create_text(x, y, text=str(v), fill="black")
 
     def read_start_input(self) -> StartInput:
-        if self.n < 2:
-            raise ValueError("n должно быть не меньше 2")
         reached = {0}
         stack = [0]
         while stack:
@@ -109,17 +124,35 @@ class Window(ttk.Frame, BaseWindow):
                     stack.append(v)
         if len(reached) != self.n:
             raise ValueError("Граф должен быть связным")
+        self.end_button.state(["!disabled"])
         return StartInput(self.C)
 
     def show_graph(self, snapshot: Snapshot) -> None:
+        self.n_input.state(["disabled"])
+        self.edge_input.state(["disabled"])
+        self.reset_button.state(["!disabled"])
         self.create_button.state(["disabled"])
         self.add_button.state(["disabled"])
         self.init_button.state(["disabled"])
         self.next_button.state(["!disabled"])
         self.draw(snapshot.S, snapshot.T)
 
+    def show_reset(self) -> None:
+        self.n_input.state(["!disabled"])
+        self.edge_input.state(["!disabled"])
+        self.create_button.state(["!disabled"])
+        self.add_button.state(["!disabled"])
+        self.init_button.state(["!disabled"])
+        self.next_button.state(["disabled"])
+        self.reset_button.state(["disabled"])
+        self.next_button.state(["disabled"])
+        self.init_button.state(["!disabled"])
+        self.table.delete(*self.table.get_children())
+        self.canvas.delete("all")
+        self.status.configure(text="")
+
     def show_labels(self, snapshot: Snapshot) -> None:
-        self.status.configure(text=f"Шаг {snapshot.i}")
+        self.status.configure(text=f"Шаг: {snapshot.i}, ticks: {snapshot.ticks}")
         self.table.delete(*self.table.get_children())
 
         for v in range(len(snapshot.a)):

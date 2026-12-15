@@ -15,6 +15,7 @@ class Snapshot:
     T: set[tuple[int, int]]
     a: list[int]
     b: list[float]
+    ticks: int
 
 
 __all__ = ["Snapshot", "StartInput"]

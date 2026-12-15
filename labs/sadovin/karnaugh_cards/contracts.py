@@ -14,6 +14,7 @@ class Snapshot:
     j: int
     val: list[bool]
     M: list[list[list[bool]]]
+    ticks: int
 
 
 __all__ = ["Snapshot", "StartInput"]

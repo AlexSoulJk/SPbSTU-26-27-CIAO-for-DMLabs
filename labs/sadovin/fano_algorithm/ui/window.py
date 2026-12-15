@@ -89,11 +89,11 @@ class Window(ttk.Frame, BaseWindow):
                 self.table.insert("", "end", values=(step, snapshot.P[i], code, snapshot.ell[i]))
     
     def show_reset(self) -> None:
+        self.end_button.state(["disabled"])
         self.p_input.state(["!disabled"])
         self.reset_button.state(["disabled"])
         self.next_button.state(["disabled"])
         self.init_button.state(["!disabled"])
-        self.end_button.state(["!disabled"])
         self.table.delete(*self.table.get_children())
         self.status.configure(text="")
 

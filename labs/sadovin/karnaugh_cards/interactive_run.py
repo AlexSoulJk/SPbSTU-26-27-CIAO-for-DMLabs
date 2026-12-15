@@ -22,6 +22,9 @@ def bind_window(root: tk.Misc, runtime: Runtime, sample: Sample, window: Window)
     connection.bind_event(window.next_button, (sample.view, View.tick))
     connection.bind_command((sample.view, View.show_cell), window.show_cell)
     connection.bind_command((sample.view, View.show_map), window.show_map)
+    connection.bind_event(window.reset_button, (sample.view, View.reset))    
+    connection.bind_event(window.end_button, (sample.view, View.run))
+    connection.bind_command((sample.view, View.show_reset), window.show_reset)
     return connection
 
 

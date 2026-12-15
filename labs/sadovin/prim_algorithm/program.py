@@ -22,7 +22,8 @@ def build_program() -> Sample:
         connections=(
             Connection((view, View.ret_comp), (controller, Controller.ret_comp)),
             Connection((controller, Controller.draw), (view, View.draw)),
-            Connection((controller, Controller.emit_tick), (controller, Controller.tick))
+            Connection((controller, Controller.emit_tick), (controller, Controller.tick)),
+            Connection((view, View.reset_ctrl), (controller, Controller.reset))
             )
         )
     return Sample(program, controller, view)

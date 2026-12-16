@@ -12,6 +12,7 @@ from ..contracts import (
     ReductionSnapshot,
     StartInput,
     StatusPresentation,
+    TicksPresentation,
 )
 
 EXAMPLE_MATRIX = (
@@ -94,8 +95,13 @@ class TransRedWindow(ttk.Frame, BaseWindow):
         self.reset_button = ttk.Button(controls, text="Сброс")
         self.reset_button.grid(row=0, column=3)
 
-        self.status_label = ttk.Label(self, font=("TkDefaultFont", 10, "bold"))
-        self.status_label.grid(row=1, column=0, columnspan=2, sticky="w", pady=(6, 6))
+        status_bar = ttk.Frame(self)
+        status_bar.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(6, 6))
+        status_bar.columnconfigure(0, weight=1)
+        self.status_label = ttk.Label(status_bar, font=("TkDefaultFont", 10, "bold"))
+        self.status_label.grid(row=0, column=0, sticky="w")
+        self.ticks_label = ttk.Label(status_bar, font=("TkDefaultFont", 10))
+        self.ticks_label.grid(row=0, column=1, sticky="e", padx=(12, 0))
 
         self.canvas = tk.Canvas(self, width=420, height=300, background="white", relief="solid", borderwidth=1)
         self.canvas.grid(row=2, column=0, sticky="nsew", padx=(0, 10), pady=4)
@@ -126,6 +132,7 @@ class TransRedWindow(ttk.Frame, BaseWindow):
             (self.frame_r, self._cells_r),
         ):
             self._draw_matrix(frame, cells, (), {})
+        self.render_ticks(TicksPresentation(0))
         self.render_status(StatusPresentation("Введите матрицу смежности ациклического графа и нажмите «Начать»"))
         self.render_controls(ControlsPresentation(True, False, False))
 
@@ -133,6 +140,10 @@ class TransRedWindow(ttk.Frame, BaseWindow):
         return StartInput(parse_adjacency_matrix(self.matrix_input.get("1.0", "end")))
 
     def render_controls(self, controls: ControlsPresentation) -> None:
+        self.matrix_input.configure(
+            state="normal" if controls.start_enabled else "disabled",
+            background="white" if controls.start_enabled else "#f0f0f0",
+        )
         self.start_button.configure(state="normal" if controls.start_enabled else "disabled")
         self.next_button.configure(state="normal" if controls.next_enabled else "disabled")
         self.auto_button.configure(state="normal" if controls.auto_enabled else "disabled")
@@ -253,6 +264,9 @@ class TransRedWindow(ttk.Frame, BaseWindow):
 
     def render_status(self, status: StatusPresentation) -> None:
         self.status_label.configure(text=status.text)
+
+    def render_ticks(self, ticks: TicksPresentation) -> None:
+        self.ticks_label.configure(text=f"Вычислительные тики: {ticks.ticks}")
 
     def show_error(self, error: UIErrorInfo) -> None:
         messagebox.showerror(error.title, error.message)

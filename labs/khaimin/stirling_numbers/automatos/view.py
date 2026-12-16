@@ -18,6 +18,7 @@ from ..contracts import (
     StatusPresentation,
     StirlingPhase,
     StirlingSnapshot,
+    TicksPresentation,
 )
 
 
@@ -47,7 +48,7 @@ class StirlingView(ViewAutomaton[ViewContext]):
     def draw(self, snapshot: StirlingSnapshot) -> None: ...
 
     @provided_command
-    def done(self) -> None: ...
+    def done(self, ticks: TicksPresentation) -> None: ...
 
     @required_command
     def start(self, request: StartInput) -> None: ...
@@ -67,6 +68,9 @@ class StirlingView(ViewAutomaton[ViewContext]):
     @required_command(external=True)
     def render_status(self, status: StatusPresentation) -> None: ...
 
+    @required_command(external=True)
+    def render_ticks(self, ticks: TicksPresentation) -> None: ...
+
     @guard
     def auto_or_final(self, ctx: ViewContext, snapshot: StirlingSnapshot) -> bool:
         return ctx.automatic or snapshot.phase is StirlingPhase.FINISH
@@ -85,11 +89,12 @@ class StirlingView(ViewAutomaton[ViewContext]):
             return f"Завершён внешний проход i = {snapshot.i - 1}"
         return f"Вычисление завершено: S({snapshot.m}, {snapshot.n}) = {snapshot.result}"
 
-    @action(emits=(start, render_controls, render_status))
+    @action(emits=(start, render_controls, render_status, render_ticks))
     def begin(self, ctx: ViewContext, request: StartInput, emits: Emits) -> None:
         ctx.can_continue = False
         ctx.automatic = False
         emits[self.render_controls](ControlsPresentation(False, False, False))
+        emits[self.render_ticks](TicksPresentation(0))
         emits[self.render_status](StatusPresentation("Запуск вычисления..."))
         emits[self.start](request)
 
@@ -98,10 +103,11 @@ class StirlingView(ViewAutomaton[ViewContext]):
         ctx.snapshot = snapshot
         ctx.can_continue = snapshot.phase is not StirlingPhase.FINISH and not ctx.automatic
 
-    @action(emits=(render_array, render_info, render_controls, render_status))
+    @action(emits=(render_array, render_info, render_controls, render_status, render_ticks))
     def show_snapshot(self, ctx: ViewContext, snapshot: StirlingSnapshot, emits: Emits) -> None:
         emits[self.render_array](snapshot)
         emits[self.render_info](snapshot)
+        emits[self.render_ticks](TicksPresentation(snapshot.ticks))
         enabled = snapshot.phase is not StirlingPhase.FINISH and not ctx.automatic
         emits[self.render_controls](ControlsPresentation(False, enabled, enabled))
         emits[self.render_status](StatusPresentation(self._status_text(snapshot)))
@@ -116,9 +122,10 @@ class StirlingView(ViewAutomaton[ViewContext]):
     def enable_auto(self, ctx: ViewContext) -> None:
         ctx.automatic = True
 
-    @action(emits=(render_controls,))
-    def finish_view(self, ctx: ViewContext, emits: Emits) -> None:
+    @action(emits=(render_controls, render_ticks))
+    def finish_view(self, ctx: ViewContext, ticks: TicksPresentation, emits: Emits) -> None:
         ctx.can_continue = False
+        emits[self.render_ticks](ticks)
         emits[self.render_controls](ControlsPresentation(False, False, False))
 
     on_start = transition(source=idle, event=start_clicked, actions=(begin,), target=pending)

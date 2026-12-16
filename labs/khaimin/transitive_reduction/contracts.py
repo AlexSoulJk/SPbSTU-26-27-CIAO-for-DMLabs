@@ -23,6 +23,12 @@ class ReductionSnapshot:
     phase: ReductionPhase
     i: int
     k: int
+    ticks: int
+
+
+@dataclass(frozen=True, slots=True)
+class TicksPresentation:
+    ticks: int
 
 
 @dataclass(frozen=True, slots=True)

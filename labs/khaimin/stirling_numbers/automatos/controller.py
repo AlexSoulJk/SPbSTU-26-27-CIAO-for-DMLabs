@@ -12,7 +12,7 @@ from ciao import (
     transition,
 )
 
-from ..contracts import StartInput, StirlingPhase, StirlingSnapshot
+from ..contracts import StartInput, StirlingPhase, StirlingSnapshot, TicksPresentation
 
 
 @dataclass
@@ -24,6 +24,7 @@ class StirlingContext(AutomatonContext):
     i: int = 0
     j: int = 0
     res: int = 0
+    ticks: int = 0
     stage: StirlingPhase = StirlingPhase.INIT
     values: list[int] = field(default_factory=list)
 
@@ -60,7 +61,7 @@ class StirlingController(ControllerAutomaton[StirlingContext]):
     def draw(self, snapshot: StirlingSnapshot) -> None: ...
 
     @required_command
-    def done(self) -> None: ...
+    def done(self, ticks: TicksPresentation) -> None: ...
 
     @guard
     def is_eq(self, ctx: StirlingContext) -> bool:
@@ -99,7 +100,12 @@ class StirlingController(ControllerAutomaton[StirlingContext]):
         ctx.i = 0
         ctx.j = 0
         ctx.res = 0
+        ctx.ticks = 0
         ctx.values = []
+
+    @action
+    def count_tick(self, ctx: StirlingContext) -> None:
+        ctx.ticks += 1
 
     @action
     def set_res_one(self, ctx: StirlingContext) -> None:
@@ -167,6 +173,7 @@ class StirlingController(ControllerAutomaton[StirlingContext]):
             values=tuple(ctx.values),
             result=ctx.res if phase is StirlingPhase.FINISH else None,
             phase=phase,
+            ticks=ctx.ticks,
         )
 
     @action(emit=draw)
@@ -187,34 +194,34 @@ class StirlingController(ControllerAutomaton[StirlingContext]):
 
     @action(emit=done)
     def notify_done(self, ctx: StirlingContext, emit: Emit) -> None:
-        emit()
+        emit(TicksPresentation(ctx.ticks))
 
     on_start = transition(source=start_state, event=start, actions=(initialize, schedule_tick), target=chk_eq)
 
-    eq_true = transition(source=chk_eq, event=tick, guard=is_eq, actions=(set_res_one, publish_finish), target=wait_fin)
-    eq_false = transition(source=chk_eq, event=tick, otherwise=True, actions=(schedule_tick,), target=chk_zero)
+    eq_true = transition(source=chk_eq, event=tick, guard=is_eq, actions=(count_tick, set_res_one, publish_finish), target=wait_fin)
+    eq_false = transition(source=chk_eq, event=tick, otherwise=True, actions=(count_tick, schedule_tick), target=chk_zero)
 
-    zero_true = transition(source=chk_zero, event=tick, guard=is_zero, actions=(set_res_zero, publish_finish), target=wait_fin)
-    zero_false = transition(source=chk_zero, event=tick, otherwise=True, actions=(schedule_tick,), target=chk_gt)
+    zero_true = transition(source=chk_zero, event=tick, guard=is_zero, actions=(count_tick, set_res_zero, publish_finish), target=wait_fin)
+    zero_false = transition(source=chk_zero, event=tick, otherwise=True, actions=(count_tick, schedule_tick), target=chk_gt)
 
-    gt_true = transition(source=chk_gt, event=tick, guard=is_gt, actions=(set_res_zero, publish_finish), target=wait_fin)
-    gt_false = transition(source=chk_gt, event=tick, otherwise=True, actions=(schedule_tick,), target=chk_one)
+    gt_true = transition(source=chk_gt, event=tick, guard=is_gt, actions=(count_tick, set_res_zero, publish_finish), target=wait_fin)
+    gt_false = transition(source=chk_gt, event=tick, otherwise=True, actions=(count_tick, schedule_tick), target=chk_one)
 
-    one_true = transition(source=chk_one, event=tick, guard=is_one, actions=(set_res_one, publish_finish), target=wait_fin)
-    one_false = transition(source=chk_one, event=tick, otherwise=True, actions=(prepare_dp, schedule_tick), target=init)
+    one_true = transition(source=chk_one, event=tick, guard=is_one, actions=(count_tick, set_res_one, publish_finish), target=wait_fin)
+    one_false = transition(source=chk_one, event=tick, otherwise=True, actions=(count_tick, prepare_dp, schedule_tick), target=init)
 
-    init_step = transition(source=init, event=tick, guard=has_j, actions=(init_cell, publish_init), target=wait_init)
-    init_done = transition(source=init, event=tick, otherwise=True, actions=(start_outer, schedule_tick), target=outer)
+    init_step = transition(source=init, event=tick, guard=has_j, actions=(count_tick, init_cell, publish_init), target=wait_init)
+    init_done = transition(source=init, event=tick, otherwise=True, actions=(count_tick, start_outer, schedule_tick), target=outer)
     after_init = transition(source=wait_init, event=ret_comp, actions=(advance_j, schedule_tick), target=init)
 
-    outer_step = transition(source=outer, event=tick, guard=has_i, actions=(start_inner, schedule_tick), target=inner)
-    outer_done = transition(source=outer, event=tick, otherwise=True, actions=(store_final, publish_finish), target=wait_fin)
+    outer_step = transition(source=outer, event=tick, guard=has_i, actions=(count_tick, start_inner, schedule_tick), target=inner)
+    outer_done = transition(source=outer, event=tick, otherwise=True, actions=(count_tick, store_final, publish_finish), target=wait_fin)
 
-    inner_step = transition(source=inner, event=tick, guard=has_j, actions=(schedule_tick,), target=branch)
-    inner_done = transition(source=inner, event=tick, otherwise=True, actions=(advance_i, publish_outer), target=wait_out)
+    inner_step = transition(source=inner, event=tick, guard=has_j, actions=(count_tick, schedule_tick), target=branch)
+    inner_done = transition(source=inner, event=tick, otherwise=True, actions=(count_tick, advance_i, publish_outer), target=wait_out)
 
-    branch_diag = transition(source=branch, event=tick, guard=diagonal_mode, actions=(update_diagonal, publish_update), target=wait_in)
-    branch_col = transition(source=branch, event=tick, otherwise=True, actions=(update_column, publish_update), target=wait_in)
+    branch_diag = transition(source=branch, event=tick, guard=diagonal_mode, actions=(count_tick, update_diagonal, publish_update), target=wait_in)
+    branch_col = transition(source=branch, event=tick, otherwise=True, actions=(count_tick, update_column, publish_update), target=wait_in)
 
     after_in = transition(source=wait_in, event=ret_comp, actions=(advance_j, schedule_tick), target=inner)
     after_out = transition(source=wait_out, event=ret_comp, actions=(schedule_tick,), target=outer)

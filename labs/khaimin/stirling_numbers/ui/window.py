@@ -11,6 +11,7 @@ from ..contracts import (
     StatusPresentation,
     StirlingPhase,
     StirlingSnapshot,
+    TicksPresentation,
 )
 
 
@@ -38,9 +39,11 @@ class StirlingWindow(ttk.Frame, BaseWindow):
         self._n_var = tk.StringVar(self, value="3")
 
         ttk.Label(inputs, text="Число элементов m:").grid(row=0, column=0, padx=(0, 4))
-        ttk.Entry(inputs, textvariable=self._m_var, width=6).grid(row=0, column=1, padx=(0, 14))
+        self.m_entry = ttk.Entry(inputs, textvariable=self._m_var, width=6)
+        self.m_entry.grid(row=0, column=1, padx=(0, 14))
         ttk.Label(inputs, text="Число блоков n:").grid(row=0, column=2, padx=(0, 4))
-        ttk.Entry(inputs, textvariable=self._n_var, width=6).grid(row=0, column=3, padx=(0, 16))
+        self.n_entry = ttk.Entry(inputs, textvariable=self._n_var, width=6)
+        self.n_entry.grid(row=0, column=3, padx=(0, 16))
 
         self.start_button = ttk.Button(inputs, text="Начать")
         self.start_button.grid(row=0, column=4, padx=(0, 8))
@@ -74,8 +77,13 @@ class StirlingWindow(ttk.Frame, BaseWindow):
         self.history.column("note", width=310, anchor="w")
         self.history.grid(row=4, column=0, sticky="ew")
 
-        self.result_label = ttk.Label(self, font=("TkDefaultFont", 11, "bold"))
-        self.result_label.grid(row=5, column=0, sticky="w", pady=(8, 0))
+        footer = ttk.Frame(self)
+        footer.grid(row=5, column=0, sticky="ew", pady=(8, 0))
+        footer.columnconfigure(0, weight=1)
+        self.result_label = ttk.Label(footer, font=("TkDefaultFont", 11, "bold"))
+        self.result_label.grid(row=0, column=0, sticky="w")
+        self.ticks_label = ttk.Label(footer, font=("TkDefaultFont", 10))
+        self.ticks_label.grid(row=0, column=1, sticky="e")
         self.reset()
 
     def reset(self) -> None:
@@ -84,6 +92,7 @@ class StirlingWindow(ttk.Frame, BaseWindow):
             self.history.delete(item)
         self.meta_label.configure(text="Параметры d и s будут вычислены при запуске")
         self.result_label.configure(text="Ответ S(m, n): —")
+        self.render_ticks(TicksPresentation(0))
         self.render_status(StatusPresentation("Введите m и n и нажмите «Начать»"))
         self.render_controls(ControlsPresentation(True, False, False))
 
@@ -91,6 +100,9 @@ class StirlingWindow(ttk.Frame, BaseWindow):
         return parse_stirling_input(self._m_var.get(), self._n_var.get())
 
     def render_controls(self, controls: ControlsPresentation) -> None:
+        input_state = "normal" if controls.start_enabled else "disabled"
+        self.m_entry.configure(state=input_state)
+        self.n_entry.configure(state=input_state)
         self.start_button.configure(state="normal" if controls.start_enabled else "disabled")
         self.next_button.configure(state="normal" if controls.next_enabled else "disabled")
         self.auto_button.configure(state="normal" if controls.auto_enabled else "disabled")
@@ -147,6 +159,9 @@ class StirlingWindow(ttk.Frame, BaseWindow):
 
     def render_status(self, status: StatusPresentation) -> None:
         self.status_label.configure(text=status.text)
+
+    def render_ticks(self, ticks: TicksPresentation) -> None:
+        self.ticks_label.configure(text=f"Вычислительные тики: {ticks.ticks}")
 
     def show_error(self, error: UIErrorInfo) -> None:
         messagebox.showerror(error.title, error.message)

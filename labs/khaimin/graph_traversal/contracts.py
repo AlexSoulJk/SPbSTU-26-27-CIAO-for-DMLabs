@@ -30,6 +30,12 @@ class TraversalSnapshot:
     r: int
     marks: tuple[int, ...]
     order: tuple[int, ...]
+    ticks: int
+
+
+@dataclass(frozen=True, slots=True)
+class TicksPresentation:
+    ticks: int
 
 
 @dataclass(frozen=True, slots=True)

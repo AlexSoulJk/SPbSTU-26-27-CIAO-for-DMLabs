@@ -32,6 +32,7 @@ def main() -> None:
         connection.bind_command((sample.view, TraversalView.render_marks), window.render_marks)
         connection.bind_command((sample.view, TraversalView.render_controls), window.render_controls)
         connection.bind_command((sample.view, TraversalView.render_status), window.render_status)
+        connection.bind_command((sample.view, TraversalView.render_ticks), window.render_ticks)
         return connection
 
     connection = connect()

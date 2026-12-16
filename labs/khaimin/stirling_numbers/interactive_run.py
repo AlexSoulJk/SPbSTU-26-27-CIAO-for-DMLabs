@@ -31,6 +31,7 @@ def main() -> None:
         connection.bind_command((sample.view, StirlingView.render_info), window.render_info)
         connection.bind_command((sample.view, StirlingView.render_controls), window.render_controls)
         connection.bind_command((sample.view, StirlingView.render_status), window.render_status)
+        connection.bind_command((sample.view, StirlingView.render_ticks), window.render_ticks)
         return connection
 
     connection = connect()

@@ -10,6 +10,7 @@ from ..contracts import (
     ControlsPresentation,
     StartInput,
     StatusPresentation,
+    TicksPresentation,
     TraversalMode,
     TraversalSnapshot,
 )
@@ -88,9 +89,11 @@ class TraversalWindow(ttk.Frame, BaseWindow):
         self._mode_var = tk.StringVar(self, value=TraversalMode.BFS.value)
 
         ttk.Label(params, text="Вершин p:").grid(row=0, column=0, padx=(0, 4))
-        ttk.Entry(params, textvariable=self._p_var, width=5).grid(row=0, column=1, padx=(0, 12))
+        self.p_entry = ttk.Entry(params, textvariable=self._p_var, width=5)
+        self.p_entry.grid(row=0, column=1, padx=(0, 12))
         ttk.Label(params, text="Старт v:").grid(row=0, column=2, padx=(0, 4))
-        ttk.Entry(params, textvariable=self._v_var, width=5).grid(row=0, column=3, padx=(0, 12))
+        self.v_entry = ttk.Entry(params, textvariable=self._v_var, width=5)
+        self.v_entry.grid(row=0, column=3, padx=(0, 12))
         ttk.Label(params, text="Дисциплина T:").grid(row=0, column=4, padx=(0, 4))
         self.mode_box = ttk.Combobox(
             params,
@@ -132,6 +135,8 @@ class TraversalWindow(ttk.Frame, BaseWindow):
         self.marks_label.grid(row=2, column=0, sticky="w", pady=2)
         self.order_label = ttk.Label(info_frame, font=("TkDefaultFont", 9, "bold"))
         self.order_label.grid(row=3, column=0, sticky="w", pady=2)
+        self.ticks_label = ttk.Label(info_frame)
+        self.ticks_label.grid(row=4, column=0, sticky="w", pady=2)
 
         right = ttk.Frame(self)
         right.grid(row=1, column=1, sticky="nsew", pady=8)
@@ -148,6 +153,7 @@ class TraversalWindow(ttk.Frame, BaseWindow):
         self.buffer_label.configure(text="Структура T[l..r−1]: ∅  (l = 1, r = 1)")
         self.marks_label.configure(text="Массив меток x: —")
         self.order_label.configure(text="Порядок обхода: ()")
+        self.render_ticks(TicksPresentation(0))
         self.render_status(StatusPresentation("Задайте граф, выберите режим обхода и нажмите «Начать»"))
         self.render_controls(ControlsPresentation(True, False, False))
 
@@ -161,10 +167,18 @@ class TraversalWindow(ttk.Frame, BaseWindow):
         )
 
     def render_controls(self, controls: ControlsPresentation) -> None:
+        input_state = "normal" if controls.start_enabled else "disabled"
         self.start_button.configure(state="normal" if controls.start_enabled else "disabled")
         self.next_button.configure(state="normal" if controls.next_enabled else "disabled")
         self.auto_button.configure(state="normal" if controls.auto_enabled else "disabled")
+        self.p_entry.configure(state=input_state)
+        self.v_entry.configure(state=input_state)
         self.mode_box.configure(state="readonly" if controls.start_enabled else "disabled")
+        self.directed_check.configure(state=input_state)
+        self.edges_input.configure(
+            state=input_state,
+            background="white" if controls.start_enabled else "#f0f0f0",
+        )
 
     def render_graph(self, snapshot: TraversalSnapshot) -> None:
         self.vertex_label.configure(text=f"Текущая вершина u: {snapshot.u}")
@@ -231,6 +245,9 @@ class TraversalWindow(ttk.Frame, BaseWindow):
 
     def render_status(self, status: StatusPresentation) -> None:
         self.status_label.configure(text=status.text)
+
+    def render_ticks(self, ticks: TicksPresentation) -> None:
+        self.ticks_label.configure(text=f"Вычислительные тики: {ticks.ticks}")
 
     def show_error(self, error: UIErrorInfo) -> None:
         messagebox.showerror(error.title, error.message)

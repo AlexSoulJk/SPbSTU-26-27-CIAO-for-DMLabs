@@ -12,7 +12,7 @@ from ciao import (
     transition,
 )
 
-from ..contracts import StartInput, TraversalMode, TraversalSnapshot
+from ..contracts import StartInput, TicksPresentation, TraversalMode, TraversalSnapshot
 
 
 @dataclass
@@ -33,6 +33,7 @@ class TraversalContext(AutomatonContext):
     w: int = 0
     i: int = 1
     k: int = 1
+    ticks: int = 0
 
 
 class TraversalController(ControllerAutomaton[TraversalContext]):
@@ -60,7 +61,7 @@ class TraversalController(ControllerAutomaton[TraversalContext]):
     def draw(self, snapshot: TraversalSnapshot) -> None: ...
 
     @required_command
-    def done(self) -> None: ...
+    def done(self, ticks: TicksPresentation) -> None: ...
 
     @guard
     def has_init_vertex(self, ctx: TraversalContext) -> bool:
@@ -106,6 +107,11 @@ class TraversalController(ControllerAutomaton[TraversalContext]):
         ctx.u = 0
         ctx.w = 0
         ctx.k = 1
+        ctx.ticks = 0
+
+    @action
+    def count_tick(self, ctx: TraversalContext) -> None:
+        ctx.ticks += 1
 
     @action
     def clear_mark(self, ctx: TraversalContext) -> None:
@@ -157,25 +163,26 @@ class TraversalController(ControllerAutomaton[TraversalContext]):
                 r=ctx.r,
                 marks=tuple(ctx.x),
                 order=tuple(ctx.order),
+                ticks=ctx.ticks,
             )
         )
 
     @action(emit=done)
     def notify_done(self, ctx: TraversalContext, emit: Emit) -> None:
-        emit()
+        emit(TicksPresentation(ctx.ticks))
 
     on_start = transition(source=start_state, event=start, actions=(initialize, schedule_tick), target=init_for)
 
-    init_step = transition(source=init_for, event=tick, guard=has_init_vertex, actions=(clear_mark, schedule_tick), target=init_for)
-    init_done = transition(source=init_for, event=tick, otherwise=True, actions=(seed_and_extract, publish), target=wait)
+    init_step = transition(source=init_for, event=tick, guard=has_init_vertex, actions=(count_tick, clear_mark, schedule_tick), target=init_for)
+    init_done = transition(source=init_for, event=tick, otherwise=True, actions=(count_tick, seed_and_extract, publish), target=wait)
 
     after_draw = transition(source=wait, event=ret_comp, actions=(start_neighbors, schedule_tick), target=neigh)
 
-    neigh_step = transition(source=neigh, event=tick, guard=has_neighbor, actions=(pick_neighbor, schedule_tick), target=check)
-    neigh_done = transition(source=neigh, event=tick, otherwise=True, actions=(schedule_tick,), target=until)
+    neigh_step = transition(source=neigh, event=tick, guard=has_neighbor, actions=(count_tick, pick_neighbor, schedule_tick), target=check)
+    neigh_done = transition(source=neigh, event=tick, otherwise=True, actions=(count_tick, schedule_tick), target=until)
 
-    check_unmarked = transition(source=check, event=tick, guard=neighbor_unmarked, actions=(push_neighbor, schedule_tick), target=neigh)
-    check_marked = transition(source=check, event=tick, otherwise=True, actions=(schedule_tick,), target=neigh)
+    check_unmarked = transition(source=check, event=tick, guard=neighbor_unmarked, actions=(count_tick, push_neighbor, schedule_tick), target=neigh)
+    check_marked = transition(source=check, event=tick, otherwise=True, actions=(count_tick, schedule_tick), target=neigh)
 
-    until_more = transition(source=until, event=tick, guard=buffer_nonempty, actions=(pop_vertex, publish), target=wait)
-    until_empty = transition(source=until, event=tick, otherwise=True, actions=(notify_done,), target=finish)
+    until_more = transition(source=until, event=tick, guard=buffer_nonempty, actions=(count_tick, pop_vertex, publish), target=wait)
+    until_empty = transition(source=until, event=tick, otherwise=True, actions=(count_tick, notify_done), target=finish)

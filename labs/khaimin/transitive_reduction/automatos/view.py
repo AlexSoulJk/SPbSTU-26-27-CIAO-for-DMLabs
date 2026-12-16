@@ -18,6 +18,7 @@ from ..contracts import (
     ReductionSnapshot,
     StartInput,
     StatusPresentation,
+    TicksPresentation,
 )
 
 
@@ -47,7 +48,7 @@ class TransRedView(ViewAutomaton[ViewContext]):
     def draw(self, snapshot: ReductionSnapshot) -> None: ...
 
     @provided_command
-    def done(self) -> None: ...
+    def done(self, ticks: TicksPresentation) -> None: ...
 
     @required_command
     def start(self, request: StartInput) -> None: ...
@@ -67,6 +68,9 @@ class TransRedView(ViewAutomaton[ViewContext]):
     @required_command(external=True)
     def render_status(self, status: StatusPresentation) -> None: ...
 
+    @required_command(external=True)
+    def render_ticks(self, ticks: TicksPresentation) -> None: ...
+
     @guard
     def is_automatic(self, ctx: ViewContext) -> bool:
         return ctx.automatic
@@ -81,11 +85,12 @@ class TransRedView(ViewAutomaton[ViewContext]):
             return f"Фаза 3 (пути длины ≥ 2, Alt = A·C): вычислена строка i = {snapshot.i}"
         return f"Фаза 4 (редукция R = A ∧ ¬Alt): сформирована строка i = {snapshot.i}"
 
-    @action(emits=(start, render_controls, render_status))
+    @action(emits=(start, render_controls, render_status, render_ticks))
     def begin(self, ctx: ViewContext, request: StartInput, emits: Emits) -> None:
         ctx.can_continue = False
         ctx.automatic = False
         emits[self.render_controls](ControlsPresentation(False, False, False))
+        emits[self.render_ticks](TicksPresentation(0))
         emits[self.render_status](StatusPresentation("Запуск вычисления..."))
         emits[self.start](request)
 
@@ -94,10 +99,11 @@ class TransRedView(ViewAutomaton[ViewContext]):
         ctx.snapshot = snapshot
         ctx.can_continue = not ctx.automatic
 
-    @action(emits=(render_matrices, render_graph, render_controls, render_status))
+    @action(emits=(render_matrices, render_graph, render_controls, render_status, render_ticks))
     def show_step(self, ctx: ViewContext, snapshot: ReductionSnapshot, emits: Emits) -> None:
         emits[self.render_matrices](snapshot)
         emits[self.render_graph](snapshot)
+        emits[self.render_ticks](TicksPresentation(snapshot.ticks))
         enabled = not ctx.automatic
         emits[self.render_controls](ControlsPresentation(False, enabled, enabled))
         emits[self.render_status](StatusPresentation(self._status_text(snapshot)))
@@ -112,8 +118,8 @@ class TransRedView(ViewAutomaton[ViewContext]):
     def enable_auto(self, ctx: ViewContext) -> None:
         ctx.automatic = True
 
-    @action(emits=(render_controls, render_status))
-    def finish_view(self, ctx: ViewContext, emits: Emits) -> None:
+    @action(emits=(render_controls, render_status, render_ticks))
+    def finish_view(self, ctx: ViewContext, ticks: TicksPresentation, emits: Emits) -> None:
         ctx.can_continue = False
         kept = 0
         removed = 0
@@ -125,6 +131,7 @@ class TransRedView(ViewAutomaton[ViewContext]):
                         kept += 1
                     elif ctx.snapshot.adjacency[r_idx][c_idx]:
                         removed += 1
+        emits[self.render_ticks](ticks)
         emits[self.render_controls](ControlsPresentation(False, False, False))
         emits[self.render_status](
             StatusPresentation(

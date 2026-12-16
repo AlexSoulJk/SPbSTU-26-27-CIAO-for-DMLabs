@@ -26,6 +26,12 @@ class StirlingSnapshot:
     values: tuple[int, ...]
     result: int | None
     phase: StirlingPhase
+    ticks: int
+
+
+@dataclass(frozen=True, slots=True)
+class TicksPresentation:
+    ticks: int
 
 
 @dataclass(frozen=True, slots=True)

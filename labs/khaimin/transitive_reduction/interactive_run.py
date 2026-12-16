@@ -31,6 +31,7 @@ def main() -> None:
         connection.bind_command((sample.view, TransRedView.render_graph), window.render_graph)
         connection.bind_command((sample.view, TransRedView.render_controls), window.render_controls)
         connection.bind_command((sample.view, TransRedView.render_status), window.render_status)
+        connection.bind_command((sample.view, TransRedView.render_ticks), window.render_ticks)
         return connection
 
     connection = connect()

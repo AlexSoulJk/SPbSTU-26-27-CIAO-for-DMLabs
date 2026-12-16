@@ -1,11 +1,6 @@
-from matplotlib.figure import Figure
-
-
-def present(frame):
+def present(frame, ax):
     prefs = frame.prefs
     n = len(prefs.men)
-    fig = Figure(figsize=(6, max(3, 0.26 * n)), layout="constrained")
-    ax = fig.subplots()
     for m, w in enumerate(frame.partners):
         if w >= 0:
             ax.plot((0, 1), (m, w), color="#416a85", linewidth=2)
@@ -27,5 +22,6 @@ def present(frame):
         w = frame.partners[i]
         rows.append((m, order, prefs.women[i], other, frame.proposed[i],
                      prefs.women[w] if w >= 0 else "—"))
-    return frame.status, fig, ("Жених", "Предпочтения М", "Невеста", "Предпочтения Ж",
-                               "Предложений жениха", "Партнёрша жениха"), rows
+    columns = ("Жених", "Предпочтения М", "Невеста", "Предпочтения Ж",
+               "Предложений жениха", "Партнёрша жениха")
+    return frame.status, columns, rows

@@ -1,13 +1,8 @@
 from math import cos, sin, tau
 
-from matplotlib.figure import Figure
-
-
-def present(frame):
+def present(frame, ax):
     n = len(frame.live)
     points = [(cos(tau * i / n), sin(tau * i / n)) for i in range(n)]
-    fig = Figure(figsize=(6, 3.8), layout="constrained")
-    ax = fig.subplots()
     for i, (x, y) in enumerate(points):
         for j in range(i):
             if frame.graph.adj[i][j]:
@@ -33,4 +28,4 @@ def present(frame):
                 f"Готово. Независимое множество: {{{result}}}.")
     rows = [(i+1, str(frame.degrees[i]) if frame.live[i] else "—",
              "да" if i in frame.chosen else "—") for i in range(n)]
-    return statuses[frame.phase], fig, ("Вершина", "Степень", "В множестве"), rows
+    return statuses[frame.phase], ("Вершина", "Степень", "В множестве"), rows

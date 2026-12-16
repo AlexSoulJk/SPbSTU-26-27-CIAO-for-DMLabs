@@ -5,13 +5,18 @@ from ..model import parse_matrix
 
 
 class Window(ttk.Frame):
+    def set_inputs_enabled(self, enabled):
+        self.input.configure(state="normal" if enabled else "disabled")
+
     def busy(self):
+        self.set_inputs_enabled(False)
         self.start_button.configure(state="disabled")
         self.next_button.configure(state="disabled")
 
     def show_error(self, error):
         self.stop_timer()
         self.auto.set(False)
+        self.set_inputs_enabled(True)
         self.start_button.configure(state="normal")
         self.next_button.configure(state="disabled")
         messagebox.showerror("Ошибка", getattr(error, "message", str(error)))
@@ -46,6 +51,7 @@ class Window(ttk.Frame):
                   length=130).pack(side="left", padx=4)
 
     def enable_after_frame(self, finished):
+        self.set_inputs_enabled(finished)
         self.start_button.configure(state="normal")
         self.next_button.configure(state="disabled" if finished else "normal")
         self.schedule()

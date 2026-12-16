@@ -63,13 +63,20 @@ class Window(ttk.Frame):
         n, terms = parse_input(self.n.get(), self.terms.get())
         return StartInput(n, terms)
 
+    def set_inputs_enabled(self, enabled):
+        state = "normal" if enabled else "disabled"
+        self.n.configure(state=state)
+        self.terms.configure(state=state)
+
     def busy(self):
+        self.set_inputs_enabled(False)
         self.start_button.configure(state="disabled")
         self.next_button.configure(state="disabled")
 
     def show_error(self, error):
         self.stop_timer()
         self.auto.set(False)
+        self.set_inputs_enabled(True)
         self.start_button.configure(state="normal")
         self.next_button.configure(state="disabled")
         messagebox.showerror("Ошибка", getattr(error, "message", str(error)))
@@ -107,4 +114,5 @@ class Window(ttk.Frame):
             self.tree.insert("", "end", values=values, tags=tags)
         self.start_button.configure(state="normal")
         self.next_button.configure(state="disabled" if frame.finished else "normal")
+        self.set_inputs_enabled(frame.finished)
         self.schedule()

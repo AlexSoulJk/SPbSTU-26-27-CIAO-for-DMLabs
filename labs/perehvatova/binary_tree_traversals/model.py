@@ -5,7 +5,18 @@ MODES = {"Прямой": "preorder", "Симметричный": "inorder", "О�
 
 def parse_nodes(text: str) -> tuple[int | None, ...]:
     tokens = text.replace(",", " ").split()
-    nodes = tuple(None if t.lower() in {"-", "null", "none", "#"} else int(t) for t in tokens)
+    values = []
+    for position, token in enumerate(tokens, start=1):
+        if token.lower() in {"-", "null", "none", "#"}:
+            values.append(None)
+            continue
+        try:
+            values.append(int(token))
+        except ValueError as error:
+            raise ValueError(
+                f"Позиция {position}: ожидается целое число или символ '-'"
+            ) from error
+    nodes = tuple(values)
     if len(nodes) > 63:
         raise ValueError("Не более 63 позиций (6 уровней)")
     for i, value in enumerate(nodes):

@@ -1,6 +1,4 @@
 
-"""Типизированные контракты лабораторной работы Фано."""
-
 from dataclasses import dataclass
 from enum import Enum
 
@@ -26,6 +24,7 @@ class SplitResult:
     position: int
     left_sum: float
     right_sum: float
+    ticks: int = 0
 
 
 @dataclass(frozen=True)

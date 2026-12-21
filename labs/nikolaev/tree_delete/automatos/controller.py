@@ -167,8 +167,9 @@ class Controller(ControllerAutomaton[ControllerContext]):
             new.parent = old.parent
 
     @staticmethod
-    def _minimum(node: Node) -> Node:
+    def _minimum(ctx: ControllerContext, node: Node) -> Node:
         while node.left is not None:
+            ctx.ticks += 1
             node = node.left
         return node
 
@@ -187,7 +188,7 @@ class Controller(ControllerAutomaton[ControllerContext]):
             self._transplant(ctx, node, node.left)
 
         else:
-            successor = self._minimum(node.right)
+            successor = self._minimum(ctx,node.right)
 
             if successor.parent is not node:
                 self._transplant(ctx, successor, successor.right)

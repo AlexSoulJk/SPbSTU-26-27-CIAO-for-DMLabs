@@ -173,7 +173,7 @@ class Controller(ControllerAutomaton[ControllerContext]):
 
         ctx.split_left = left_symbols
         ctx.split_right = right_symbols
-        ctx.ticks += 1
+        ctx.ticks += 1 + result.ticks
         ctx.phase = "split"
         ctx.message = (
             f"Левая группа: {', '.join(left_symbols)}; "

@@ -197,7 +197,7 @@ class TopologicalSortWindow(ttk.Frame, BaseWindow):
         card = make_card(self, padding=14)
         card.grid(row=3, column=0, sticky="nsew", pady=(10, 0))
         card.columnconfigure(0, weight=1)
-        card.rowconfigure(2, weight=1)
+        card.rowconfigure(1, weight=1)
 
         top = ttk.Frame(card, style="Card.TFrame")
         top.grid(row=0, column=0, sticky="ew")
@@ -210,8 +210,19 @@ class TopologicalSortWindow(ttk.Frame, BaseWindow):
         self._m_label = ttk.Label(top, text="", style="Value.TLabel")
         self._m_label.grid(row=0, column=1, sticky="e")
 
-        self._graph = TopologyGraph(card, width=860, height=190)
-        self._graph.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
+        graph_frame = ttk.Frame(card, style="Card.TFrame")
+        graph_frame.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
+        graph_frame.columnconfigure(0, weight=1)
+        graph_frame.rowconfigure(0, weight=1)
+        self._graph = TopologyGraph(graph_frame, width=860, height=250)
+        self._graph.grid(row=0, column=0, sticky="nsew")
+        self._graph_scrollbar = ttk.Scrollbar(
+            graph_frame,
+            orient="vertical",
+            command=self._graph.yview,
+        )
+        self._graph_scrollbar.grid(row=0, column=1, sticky="ns", padx=(5, 0))
+        self._graph.configure(yscrollcommand=self._graph_scrollbar.set)
         self._graph.render(_INITIAL_DATA)
 
         bottom = ttk.Frame(card, style="Card.TFrame")

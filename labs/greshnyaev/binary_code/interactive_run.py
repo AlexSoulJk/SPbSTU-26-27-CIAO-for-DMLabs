@@ -1,4 +1,4 @@
-"""Запуск Tkinter-демо построения двоичного кода."""
+﻿"""Запуск Tkinter-демо построения двоичного кода."""
 
 from __future__ import annotations
 
@@ -12,9 +12,9 @@ if __package__ in {None, ""}:
 from ciao import FactoryPayloadSource, Runtime
 from ciao.visualization.tkinter_connection import TkConnection
 
-from labs.gur.binary_code import Sample, StartInput, build_sample
-from labs.gur.binary_code.automatos import BinaryCodeView
-from labs.gur.binary_code.ui import BinaryCodeWindow
+from labs.greshnyaev.binary_code import Sample, StartInput, build_sample
+from labs.greshnyaev.binary_code.automatos import BinaryCodeView
+from labs.greshnyaev.binary_code.ui import BinaryCodeWindow
 
 
 def bind_window(

@@ -10,10 +10,10 @@ if __package__ in {None, ""}:
 
 from ciao import Runtime
 
-from labs.gur.topological_sort import StartInput, build_sample
-from labs.gur.topological_sort.automatos import TopologicalView
-from labs.gur.topological_sort.contracts import CalculationMode
-from labs.gur.topological_sort.parsing import (
+from labs.greshnyaev.topological_sort import StartInput, build_sample
+from labs.greshnyaev.topological_sort.automatos import TopologicalView
+from labs.greshnyaev.topological_sort.contracts import CalculationMode
+from labs.greshnyaev.topological_sort.parsing import (
     DEFAULT_MATRIX_TEXT,
     DEFAULT_N,
     DEFAULT_ORDER_TEXT,

@@ -1,4 +1,4 @@
-"""Запуск Tkinter-демо вычисления номера булева кортежа."""
+﻿"""Запуск Tkinter-демо вычисления номера булева кортежа."""
 
 from __future__ import annotations
 
@@ -12,9 +12,9 @@ if __package__ in {None, ""}:
 from ciao import FactoryPayloadSource, Runtime
 from ciao.visualization.tkinter_connection import TkConnection
 
-from labs.gur.tuple_number import Sample, StartInput, build_sample
-from labs.gur.tuple_number.automatos import TupleNumberView
-from labs.gur.tuple_number.ui import TupleNumberWindow
+from labs.greshnyaev.tuple_number import Sample, StartInput, build_sample
+from labs.greshnyaev.tuple_number.automatos import TupleNumberView
+from labs.greshnyaev.tuple_number.ui import TupleNumberWindow
 
 
 def bind_window(

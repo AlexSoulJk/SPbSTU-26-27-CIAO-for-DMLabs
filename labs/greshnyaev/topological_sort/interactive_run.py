@@ -12,9 +12,9 @@ if __package__ in {None, ""}:
 from ciao import FactoryPayloadSource, Runtime
 from ciao.visualization.tkinter_connection import TkConnection
 
-from labs.gur.topological_sort import Sample, StartInput, build_sample
-from labs.gur.topological_sort.automatos import TopologicalView
-from labs.gur.topological_sort.ui import TopologicalSortWindow
+from labs.greshnyaev.topological_sort import Sample, StartInput, build_sample
+from labs.greshnyaev.topological_sort.automatos import TopologicalView
+from labs.greshnyaev.topological_sort.ui import TopologicalSortWindow
 
 
 def bind_window(

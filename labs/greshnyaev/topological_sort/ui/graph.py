@@ -1,8 +1,7 @@
-"""Рисунок диаграммы Хассе для текущего состояния топологической сортировки."""
+"""Диаграмма Хассе с уровнями зависимостей сверху вниз."""
 
 from __future__ import annotations
 
-import math
 import tkinter as tk
 
 from .theme import (
@@ -19,10 +18,43 @@ from .theme import (
 from ..contracts import TopologicalDataPresentation, relation_cell
 
 
-class TopologyGraph(tk.Canvas):
-    """Показывает частичный порядок, выдачу W и только что выбранный m."""
+EDGE = "#7E8BA0"
+EDGE_HALO = "#DDE5F2"
 
-    def __init__(self, master: tk.Misc, *, width: int = 820, height: int = 190) -> None:
+
+def dependency_levels(
+    n: int,
+    relation: tuple[int, ...],
+) -> dict[int, int]:
+    """Длина самой длинной цепочки предшественников; 0 — минимальные элементы."""
+
+    predecessors = {
+        x: [
+            y
+            for y in range(1, n + 1)
+            if y != x and relation_cell(relation, n, y, x) == 1
+        ]
+        for x in range(1, n + 1)
+    }
+    levels: dict[int, int] = {}
+
+    def depth(value: int) -> int:
+        if value in levels:
+            return levels[value]
+        before = predecessors[value]
+        level = 0 if not before else 1 + max(depth(item) for item in before)
+        levels[value] = level
+        return level
+
+    for value in range(1, n + 1):
+        depth(value)
+    return levels
+
+
+class TopologyGraph(tk.Canvas):
+    """Рисует уровни сверху вниз, выделяет m и подписывает позиции в W."""
+
+    def __init__(self, master: tk.Misc, *, width: int = 860, height: int = 250) -> None:
         super().__init__(
             master,
             width=width,
@@ -34,7 +66,13 @@ class TopologyGraph(tk.Canvas):
         self._presentation: TopologicalDataPresentation | None = None
         self._fallback_width = width
         self._fallback_height = height
+        self._last_positions: dict[int, tuple[float, float]] = {}
+        self._last_levels: dict[int, int] = {}
+        self._last_content_height = height
         self.bind("<Configure>", self._on_configure)
+        self.bind("<MouseWheel>", self._on_mousewheel)
+        self.bind("<Button-4>", self._on_mousewheel)
+        self.bind("<Button-5>", self._on_mousewheel)
 
     def render(self, presentation: TopologicalDataPresentation) -> None:
         self._presentation = presentation
@@ -42,6 +80,22 @@ class TopologyGraph(tk.Canvas):
 
     def _on_configure(self, _event: tk.Event[tk.Misc]) -> None:
         self._draw()
+
+    def _on_mousewheel(self, event: tk.Event[tk.Misc]) -> str | None:
+        first, last = self.yview()
+        if first <= 0.0 and last >= 1.0:
+            return None
+        direction = 0
+        if getattr(event, "num", None) == 4:
+            direction = -1
+        elif getattr(event, "num", None) == 5:
+            direction = 1
+        elif getattr(event, "delta", 0):
+            direction = -1 if event.delta > 0 else 1
+        if direction:
+            self.yview_scroll(direction * 3, "units")
+            return "break"
+        return None
 
     @staticmethod
     def _covers(presentation: TopologicalDataPresentation) -> list[tuple[int, int]]:
@@ -67,12 +121,21 @@ class TopologyGraph(tk.Canvas):
     def _draw(self) -> None:
         self.delete("all")
         presentation = self._presentation
-        width = max(self.winfo_width(), self._fallback_width)
-        height = max(self.winfo_height(), self._fallback_height)
+        actual_width = self.winfo_width()
+        actual_height = self.winfo_height()
+        view_width = actual_width if actual_width > 1 else self._fallback_width
+        view_height = actual_height if actual_height > 1 else self._fallback_height
+        width = float(view_width)
+
         if presentation is None or presentation.n < 1 or not presentation.relation:
+            self._last_positions = {}
+            self._last_levels = {}
+            self._last_content_height = view_height
+            self.configure(scrollregion=(0, 0, view_width, view_height))
+            self.yview_moveto(0.0)
             self.create_text(
-                width // 2,
-                height // 2,
+                view_width // 2,
+                view_height // 2,
                 text="Введите частичный порядок и запустите сортировку",
                 fill=MUTED,
                 font=(FONT, 10),
@@ -81,69 +144,95 @@ class TopologyGraph(tk.Canvas):
 
         n = presentation.n
         relation = presentation.relation
-        levels = {
-            x: sum(
-                1
-                for y in range(1, n + 1)
-                if y != x and relation_cell(relation, n, y, x) == 1
-            )
-            for x in range(1, n + 1)
-        }
-        max_level = max(levels.values())
-        nodes_at_level: dict[int, list[int]] = {}
+        levels = dependency_levels(n, relation)
+        grouped: dict[int, list[int]] = {}
         for value in range(1, n + 1):
-            nodes_at_level.setdefault(levels[value], []).append(value)
+            grouped.setdefault(levels[value], []).append(value)
+        max_level = max(levels.values())
+        row_count = max_level + 1
+
+        # Высота содержимого не зависит от высоты окна: при нехватке места
+        # включается прокрутка, а вершины не сжимаются и не искажаются.
+        content_height = float(max(200, 62 + max_level * 70 + 34))
+        if content_height <= view_height:
+            y_offset = (view_height - content_height) / 2.0
+            self.configure(scrollregion=(0, 0, view_width, view_height))
+            self.yview_moveto(0.0)
+        else:
+            y_offset = 0.0
+            self.configure(scrollregion=(0, 0, view_width, float(content_height)))
+
+        half_height = 21.0
+        margin_x = min(76.0, max(46.0, width * 0.06))
+        usable_width = max(1.0, width - 2.0 * margin_x)
 
         positions: dict[int, tuple[float, float]] = {}
-        if max_level == 0:
-            step = (width - 90) / max(1, n)
-            for index, value in enumerate(range(1, n + 1)):
-                positions[value] = (45 + step * (index + 0.5), height * 0.55)
+        half_widths: dict[int, float] = {}
+        row_y: list[float] = []
+        if row_count == 1:
+            row_y = [y_offset + content_height * 0.58]
         else:
-            step_x = (width - 110) / max_level
-            for level, values in nodes_at_level.items():
-                values = sorted(values)
-                usable_high = height - 65
-                for index, value in enumerate(values):
-                    y = 40 + usable_high * (index + 1) / (len(values) + 1)
-                    positions[value] = (55 + level * step_x, y)
+            first_y = y_offset + 62.0
+            last_y = y_offset + content_height - 34.0
+            step_y = (last_y - first_y) / (row_count - 1)
+            row_y = [first_y + index * step_y for index in range(row_count)]
+
+        for level, values in grouped.items():
+            values = sorted(values)
+            count = len(values)
+            if count == 1:
+                centers = [width / 2.0]
+                slot = usable_width
+            else:
+                step = usable_width / (count + 1)
+                centers = [margin_x + step * (index + 1) for index in range(count)]
+                slot = step
+            half_width = 27.0 if count == 1 else min(27.0, max(18.0, slot / 2.0 - 4.0))
+            for value, x in zip(values, centers):
+                positions[value] = (x, row_y[level])
+                half_widths[value] = half_width
+
+        self._last_positions = positions
+        self._last_levels = levels
+        self._last_content_height = content_height
+
+        legend_y = y_offset + 14.0
+        self.create_text(
+            12,
+            legend_y,
+            anchor="nw",
+            text="Уровни зависимостей сверху вниз · x → y: x ≺ y",
+            fill=MUTED,
+            font=(FONT, 8),
+        )
+        self.create_text(
+            width - 12,
+            legend_y,
+            anchor="ne",
+            text="№ — позиция в W · m — выбранный",
+            fill=MUTED,
+            font=(FONT, 8),
+        )
 
         covers = self._covers(presentation)
-        for x, y in covers:
-            x0, y0 = positions[x]
-            x1, y1 = positions[y]
-            dx, dy = x1 - x0, y1 - y0
-            distance = math.hypot(dx, dy)
-            if distance < 12:
-                continue
-            ux, uy = dx / distance, dy / distance
-            start = (x0 + 24 * ux, y0 + 19 * uy)
-            end = (x1 - 29 * ux, y1 - 23 * uy)
-            self.create_line(
-                *start,
-                *end,
-                fill="#98A2B3",
-                width=2,
-                arrow=tk.LAST,
-                arrowshape=(9, 11, 4),
-                capstyle=tk.ROUND,
+        for source, target in covers:
+            self._draw_edge(
+                source,
+                target,
+                positions,
+                half_widths,
+                half_height,
+                levels,
+                n,
+                width,
             )
 
         if not covers and n > 1:
             self.create_text(
                 12,
-                14,
+                y_offset + 34,
                 anchor="nw",
                 text="Рёбер нет: все элементы несравнимы",
-                fill=MUTED,
-                font=(FONT, 8),
-            )
-        else:
-            self.create_text(
-                12,
-                14,
-                anchor="nw",
-                text="Диаграмма Хассе: x → y означает x ≺ y",
                 fill=MUTED,
                 font=(FONT, 8),
             )
@@ -151,16 +240,32 @@ class TopologyGraph(tk.Canvas):
         issued = {value: index + 1 for index, value in enumerate(presentation.result)}
         for value in range(1, n + 1):
             x, y = positions[value]
-            half_width, half_height = 23, 19
+            half_width = half_widths[value]
             is_issued = value in issued
             is_current = presentation.w > 0 and value == presentation.m
-            fill = TEAL_SOFT if is_issued else "#F8FAFD"
-            outline = TEAL if is_issued else LINE
-            line_width = 2 if is_issued else 1
+            if is_current:
+                self._rounded_rectangle(
+                    x - half_width - 5,
+                    y - half_height - 5,
+                    x + half_width + 5,
+                    y + half_height + 5,
+                    15,
+                    fill="",
+                    outline="#D8E2FF",
+                    width=5,
+                )
             if is_current:
                 fill = ACCENT_SOFT
                 outline = ACCENT
                 line_width = 3
+            elif is_issued:
+                fill = TEAL_SOFT
+                outline = TEAL
+                line_width = 2
+            else:
+                fill = "#F8FAFD"
+                outline = LINE
+                line_width = 1.2
             self._rounded_rectangle(
                 x - half_width,
                 y - half_height,
@@ -170,50 +275,162 @@ class TopologyGraph(tk.Canvas):
                 fill=fill,
                 outline=outline,
                 width=line_width,
+                tags=("vertex", f"vertex-{value}"),
             )
+            font_size = 14 if half_width >= 23 else 12
             self.create_text(
                 x,
                 y,
                 text=str(value),
                 fill=INK,
-                font=(FONT, 14, "bold"),
+                font=(FONT, font_size, "bold"),
+                tags=("vertex", f"vertex-{value}"),
             )
             if is_issued:
                 order = issued[value]
-                bx, by = x + 20, y - 18
-                self.create_oval(
-                    bx - 10,
-                    by - 10,
-                    bx + 10,
-                    by + 10,
-                    fill=outline,
+                badge_width = 30 if order < 10 else 38
+                badge_top = y - half_height - 10
+                badge_bottom = badge_top + 19
+                badge_right = x + half_width
+                badge_left = badge_right - badge_width
+                badge_fill = ACCENT if is_current else TEAL
+                self._rounded_rectangle(
+                    badge_left,
+                    badge_top,
+                    badge_right,
+                    badge_bottom,
+                    7,
+                    fill=badge_fill,
                     outline=SURFACE,
-                    width=2,
+                    width=1.5,
+                    tags=("order-badge", f"vertex-{value}"),
                 )
                 self.create_text(
-                    bx,
-                    by,
-                    text=str(order),
+                    (badge_left + badge_right) / 2.0,
+                    (badge_top + badge_bottom) / 2.0 - 0.5,
+                    text=f"№{order}",
                     fill="#FFFFFF",
                     font=(FONT, 8, "bold"),
+                    tags=("order-badge", f"vertex-{value}"),
                 )
             if is_current:
                 self.create_text(
-                    x - half_width,
-                    y - half_height - 10,
+                    x - half_width + 2,
+                    y - half_height - 8,
                     text="m",
                     fill=ACCENT,
                     font=(FONT, 9, "bold"),
+                    tags=("vertex", f"vertex-{value}"),
                 )
 
-        self.create_text(
-            width - 10,
-            14,
-            anchor="ne",
-            text=f"k = {presentation.k} · w = {presentation.w}",
-            fill=MUTED,
-            font=(FONT, 8),
+    def _draw_edge(
+        self,
+        source: int,
+        target: int,
+        positions: dict[int, tuple[float, float]],
+        half_widths: dict[int, float],
+        half_height: float,
+        levels: dict[int, int],
+        n: int,
+        width: float,
+    ) -> None:
+        sx, sy = positions[source]
+        tx, ty = positions[target]
+        start = (sx, sy + half_height + 1.0)
+        end = (tx, ty - half_height - 1.0)
+        span = levels[target] - levels[source]
+
+        if span <= 1:
+            points = [start, end]
+        else:
+            intermediate = [
+                value
+                for value in range(1, n + 1)
+                if levels[source] < levels[value] < levels[target]
+            ]
+            points = self._curved_edge(
+                start,
+                end,
+                intermediate,
+                positions,
+                half_widths,
+                half_height,
+                width,
+            )
+
+        coords: list[float] = []
+        for point in points:
+            coords.extend((point[0], point[1]))
+        # Светлая подложка отделяет стрелку от линий других рёбер.
+        self.create_line(
+            *coords,
+            fill=EDGE_HALO,
+            width=6,
+            capstyle=tk.ROUND,
+            joinstyle=tk.ROUND,
+            tags=("edge",),
         )
+        self.create_line(
+            *coords,
+            fill=EDGE,
+            width=2.2,
+            arrow=tk.LAST,
+            arrowshape=(11, 13, 5),
+            capstyle=tk.ROUND,
+            joinstyle=tk.ROUND,
+            tags=("edge",),
+        )
+
+    @staticmethod
+    def _curved_edge(
+        start: tuple[float, float],
+        end: tuple[float, float],
+        intermediate: list[int],
+        positions: dict[int, tuple[float, float]],
+        half_widths: dict[int, float],
+        half_height: float,
+        width: float,
+    ) -> list[tuple[float, float]]:
+        """Квадратичная кривая для ребра Хассе через несколько уровней."""
+
+        middle_y = (start[1] + end[1]) / 2.0
+        base_x = (start[0] + end[0]) / 2.0
+        best_points: list[tuple[float, float]] | None = None
+        best_score: int | None = None
+        for offset in (0.0, 70.0, -70.0, 140.0, -140.0):
+            control_x = min(width - 28.0, max(28.0, base_x + offset))
+            points: list[tuple[float, float]] = []
+            for step in range(17):
+                t = step / 16.0
+                one_minus = 1.0 - t
+                x = (
+                    one_minus * one_minus * start[0]
+                    + 2.0 * one_minus * t * control_x
+                    + t * t * end[0]
+                )
+                y = (
+                    one_minus * one_minus * start[1]
+                    + 2.0 * one_minus * t * middle_y
+                    + t * t * end[1]
+                )
+                points.append((x, y))
+            score = 0
+            for value in intermediate:
+                nx, ny = positions[value]
+                safe_half_width = half_widths[value] + 10.0
+                safe_half_height = half_height + 10.0
+                if any(
+                    abs(px - nx) < safe_half_width
+                    and abs(py - ny) < safe_half_height
+                    for px, py in points[2:-2]
+                ):
+                    score += 1
+            if best_score is None or score < best_score:
+                best_score = score
+                best_points = points
+            if score == 0:
+                break
+        return best_points if best_points is not None else [start, end]
 
     def _rounded_rectangle(
         self,
@@ -225,20 +442,32 @@ class TopologyGraph(tk.Canvas):
         **options,
     ) -> int:
         points = (
-            x0 + radius, y0,
-            x1 - radius, y0,
-            x1, y0,
-            x1, y0 + radius,
-            x1, y1 - radius,
-            x1, y1,
-            x1 - radius, y1,
-            x0 + radius, y1,
-            x0, y1,
-            x0, y1 - radius,
-            x0, y0 + radius,
-            x0, y0,
+            x0 + radius,
+            y0,
+            x1 - radius,
+            y0,
+            x1,
+            y0,
+            x1,
+            y0 + radius,
+            x1,
+            y1 - radius,
+            x1,
+            y1,
+            x1 - radius,
+            y1,
+            x0 + radius,
+            y1,
+            x0,
+            y1,
+            x0,
+            y1 - radius,
+            x0,
+            y0 + radius,
+            x0,
+            y0,
         )
         return self.create_polygon(points, smooth=True, splinesteps=20, **options)
 
 
-__all__ = ["TopologyGraph"]
+__all__ = ["TopologyGraph", "dependency_levels"]

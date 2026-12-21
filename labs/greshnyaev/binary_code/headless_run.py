@@ -1,4 +1,4 @@
-"""Консольный прогон алгоритма построения двоичного кода через Runtime."""
+﻿"""Консольный прогон алгоритма построения двоичного кода через Runtime."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ if __package__ in {None, ""}:
 
 from ciao import Runtime
 
-from labs.gur.binary_code import StartInput, build_sample
-from labs.gur.binary_code.automatos import BinaryCodeView
-from labs.gur.binary_code.contracts import CalculationMode
+from labs.greshnyaev.binary_code import StartInput, build_sample
+from labs.greshnyaev.binary_code.automatos import BinaryCodeView
+from labs.greshnyaev.binary_code.contracts import CalculationMode
 
 
 def run(number: int, *, mode: CalculationMode = CalculationMode.RUN_TO_COMPLETION) -> str:

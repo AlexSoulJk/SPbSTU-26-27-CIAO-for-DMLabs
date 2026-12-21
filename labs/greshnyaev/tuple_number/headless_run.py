@@ -1,4 +1,4 @@
-"""Консольный прогон алгоритма вычисления номера кортежа."""
+﻿"""Консольный прогон алгоритма вычисления номера кортежа."""
 
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ if __package__ in {None, ""}:
 
 from ciao import Runtime
 
-from labs.gur.tuple_number import StartInput, build_sample
-from labs.gur.tuple_number.automatos import TupleNumberView
-from labs.gur.tuple_number.contracts import CalculationMode
+from labs.greshnyaev.tuple_number import StartInput, build_sample
+from labs.greshnyaev.tuple_number.automatos import TupleNumberView
+from labs.greshnyaev.tuple_number.contracts import CalculationMode
 
 
 def run(

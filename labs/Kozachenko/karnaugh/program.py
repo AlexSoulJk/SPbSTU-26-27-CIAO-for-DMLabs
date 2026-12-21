@@ -27,6 +27,7 @@ def build_program() -> KarnaughApp:
             Connection((view, KarnaughView.finish), (ctrl, KarnaughController.finish)),
             Connection((ctrl, KarnaughController.draw), (view, KarnaughView.draw)),
             Connection((view, KarnaughView.ret_comp), (ctrl, KarnaughController.ret_comp)),
+            Connection((ctrl, KarnaughController.continue_run), (ctrl, KarnaughController.tick)),
         ),
     )
     return KarnaughApp(program, ctrl, view)

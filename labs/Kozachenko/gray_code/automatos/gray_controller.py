@@ -1,4 +1,4 @@
-"""Controller автомата Кода Грея ."""
+"""Controller автомата Кода Грея (1.3.4)."""
 from __future__ import annotations
 from dataclasses import dataclass, field
 from ciao import (
@@ -11,12 +11,12 @@ from ..contracts import GrayInput, GraySnapshot, Phase
 @dataclass
 class GrayContext(AutomatonContext):
     n: int = 3
+    codes: list[str] = field(default_factory=list)
     G: list[int] = field(default_factory=list)
     i: int = 1
     p: int = 0
-    q: int = 1
-    j: int = 1
-    step: int = 0
+    ticks: int = 0
+    mode: str = "step"
     next_phase: Phase = Phase.IDLE
 
 
@@ -45,9 +45,24 @@ class GrayController(ControllerAutomaton[GrayContext]):
     @required_command
     def draw(self, snap: GraySnapshot) -> None: ...
 
+    @required_command
+    def continue_run(self) -> None: ...
+
     @guard
-    def is_run(self, ctx: GrayContext) -> bool:
-        return ctx.next_phase is Phase.RUN
+    def is_valid_step(self, ctx: GrayContext, data: GrayInput) -> bool:
+        return 1 <= data.n <= 8 and data.mode == "step"
+
+    @guard
+    def is_valid_auto(self, ctx: GrayContext, data: GrayInput) -> bool:
+        return 1 <= data.n <= 8 and data.mode == "auto"
+
+    @guard
+    def is_run_step(self, ctx: GrayContext) -> bool:
+        return ctx.next_phase is Phase.RUN and ctx.mode == "step"
+
+    @guard
+    def is_run_auto(self, ctx: GrayContext) -> bool:
+        return ctx.next_phase is Phase.RUN and ctx.mode == "auto"
 
     @guard
     def is_done(self, ctx: GrayContext) -> bool:
@@ -55,40 +70,43 @@ class GrayController(ControllerAutomaton[GrayContext]):
 
     @action
     def init_gray(self, ctx: GrayContext, data: GrayInput) -> None:
-        n = max(1, min(data.n, 8))
-        ctx.n = n
-        ctx.G = [0] * n
+        ctx.n = data.n
+        ctx.mode = data.mode
+        ctx.G = [0] * ctx.n
+        ctx.codes = ["0" * ctx.n]
         ctx.i = 1
         ctx.p = 0
-        ctx.q = 1
-        ctx.j = 1
-        ctx.step = 0
+        ctx.ticks = 0
         ctx.next_phase = Phase.RUN
 
     @action
+    def reject_invalid(self, ctx: GrayContext, data: GrayInput) -> None:
+        ctx.next_phase = Phase.IDLE
+        ctx.ticks = 0
+
+    @action
     def compute_q_and_flip(self, ctx: GrayContext) -> None:
-        # Q(i): ищем позицию младшей единицы
         j = ctx.i
         q = 1
+        ctx.ticks += 1
         while j % 2 == 0:
             j = j // 2
             q += 1
-        ctx.q = q
+            ctx.ticks += 1
         ctx.p = ctx.n + 1 - q
         ctx.G[ctx.p - 1] = 1 - ctx.G[ctx.p - 1]
+        ctx.codes.append("".join(str(b) for b in ctx.G))
         ctx.i += 1
-        ctx.step += 1
         if ctx.i > (1 << ctx.n) - 1:
             ctx.next_phase = Phase.DONE
 
     @action
     def clear_gray(self, ctx: GrayContext) -> None:
         ctx.G = [0] * ctx.n
+        ctx.codes = ["0" * ctx.n]
         ctx.i = 1
         ctx.p = 0
-        ctx.q = 1
-        ctx.j = 1
-        ctx.step = 0
+        ctx.ticks = 0
         ctx.next_phase = Phase.IDLE
 
     @action(emit=draw)
@@ -96,32 +114,50 @@ class GrayController(ControllerAutomaton[GrayContext]):
         emit(
             GraySnapshot(
                 n=ctx.n,
-                G=tuple(ctx.G),
+                codes=tuple(ctx.codes),
+                current=len(ctx.codes) - 1,
                 i=ctx.i,
                 p=ctx.p,
-                q=ctx.q,
-                j=ctx.j,
-                step=ctx.step,
+                ticks=ctx.ticks,
                 phase=ctx.next_phase,
             )
         )
 
-    on_start = transition(
-        source=idle, event=start,
+    @action(emit=continue_run)
+    def schedule_next(self, ctx: GrayContext, emit: Emit) -> None:
+        emit()
+
+    on_start_step = transition(
+        source=idle, event=start, guard=is_valid_step,
         actions=(init_gray, send_snap), target=wait,
+    )
+    on_start_auto = transition(
+        source=idle, event=start, guard=is_valid_auto,
+        actions=(init_gray, send_snap), target=wait,
+    )
+    on_start_invalid = transition(
+        source=idle, event=start, otherwise=True,
+        actions=(reject_invalid, send_snap), target=wait,
     )
     on_tick = transition(
         source=ready, event=tick,
         actions=(compute_q_and_flip, send_snap), target=wait,
     )
-    on_ret_run = transition(
-        source=wait, event=ret_comp, guard=is_run, target=ready,
+    on_ret_run_step = transition(
+        source=wait, event=ret_comp, guard=is_run_step,
+        actions=(), target=ready,
+    )
+    on_ret_run_auto = transition(
+        source=wait, event=ret_comp, guard=is_run_auto,
+        actions=(schedule_next,), target=ready,
     )
     on_ret_done = transition(
-        source=wait, event=ret_comp, guard=is_done, target=completed,
+        source=wait, event=ret_comp, guard=is_done,
+        target=completed,
     )
     on_ret_idle = transition(
-        source=wait, event=ret_comp, otherwise=True, target=idle,
+        source=wait, event=ret_comp, otherwise=True,
+        target=idle,
     )
     on_reset_1 = transition(
         source=ready, event=reset,

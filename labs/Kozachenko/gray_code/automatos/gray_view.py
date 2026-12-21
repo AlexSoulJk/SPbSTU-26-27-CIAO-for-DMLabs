@@ -1,4 +1,4 @@
-"""View автомата Кода Грея ."""
+"""View автомата Кода Грея (1.3.4)."""
 from __future__ import annotations
 from dataclasses import dataclass
 from ciao import (
@@ -14,10 +14,11 @@ from ..contracts import (
 @dataclass
 class GrayViewContext(AutomatonContext):
     n: int = 3
-    G: tuple[int, ...] = ()
+    codes: tuple[str, ...] = ()
+    current: int = 0
     i: int = 1
     p: int = 0
-    step: int = 0
+    ticks: int = 0
     phase: Phase = Phase.IDLE
 
 
@@ -68,6 +69,9 @@ class GrayView(ViewAutomaton[GrayViewContext]):
     @required_command(external=True)
     def show_status(self, st: StatusPresentation) -> None: ...
 
+    @required_command(external=True)
+    def close_window(self) -> None: ...
+
     @guard
     def is_done(self, ctx: GrayViewContext, snap: GraySnapshot) -> bool:
         return snap.phase is Phase.DONE
@@ -75,20 +79,20 @@ class GrayView(ViewAutomaton[GrayViewContext]):
     @action
     def save_snap(self, ctx: GrayViewContext, snap: GraySnapshot) -> None:
         ctx.n = snap.n
-        ctx.G = snap.G
+        ctx.codes = snap.codes
+        ctx.current = snap.current
         ctx.i = snap.i
         ctx.p = snap.p
-        ctx.step = snap.step
+        ctx.ticks = snap.ticks
         ctx.phase = snap.phase
 
     @staticmethod
     def _make_status(ctx: GrayViewContext) -> str:
         if ctx.phase is Phase.IDLE:
-            return "Выберите n (от 1 до 8) и нажмите «Старт»."
-        g_str = "".join(str(b) for b in ctx.G)
+            return "Выберите n (1..8) и нажмите «Старт»."
         if ctx.phase is Phase.DONE:
-            return f"Готово: код Грея {g_str} (шагов {ctx.step})."
-        return f"Шаг {ctx.step}: i={ctx.i}, p={ctx.p}, G={g_str}"
+            return f"Готово: {len(ctx.codes)} кодов, тиков {ctx.ticks}."
+        return f"Шаг {ctx.i - 1}: p={ctx.p}, тиков {ctx.ticks}"
 
     @action(emits=(start, show_btns, show_status))
     def do_start(self, ctx: GrayViewContext, data: GrayInput, emits: Emits) -> None:
@@ -105,7 +109,10 @@ class GrayView(ViewAutomaton[GrayViewContext]):
     @action(emits=(show_data, show_btns, show_status, ret_comp))
     def do_draw(self, ctx: GrayViewContext, emits: Emits) -> None:
         emits[self.show_data](
-            DataPresentation(n=ctx.n, G=ctx.G, i=ctx.i, p=ctx.p, step=ctx.step)
+            DataPresentation(
+                n=ctx.n, codes=ctx.codes, current=ctx.current,
+                i=ctx.i, p=ctx.p, ticks=ctx.ticks,
+            )
         )
         if ctx.phase is Phase.RUN:
             btns = ControlsPresentation(False, False, True, True, True)
@@ -123,20 +130,27 @@ class GrayView(ViewAutomaton[GrayViewContext]):
         emits[self.show_btns](ControlsPresentation(False, False, False, False, False))
         emits[self.show_status](StatusPresentation("Сброс..."))
 
-    @action(emits=(finish, show_btns, show_status))
+    @action(emits=(finish, show_btns, show_status, close_window))
     def do_finish(self, ctx: GrayViewContext, emits: Emits) -> None:
         emits[self.finish]()
         emits[self.show_btns](ControlsPresentation(False, False, False, False, False))
         emits[self.show_status](StatusPresentation("Завершено."))
+        emits[self.close_window]()
 
     t_start = transition(source=idle, event=on_start_btn, actions=(do_start,), target=wait)
+    t_start_ready = transition(source=ready, event=on_start_btn, actions=(do_start,), target=wait)
+    t_start_completed = transition(source=completed, event=on_start_btn, actions=(do_start,), target=wait)
+    t_start_wait = transition(source=wait, event=on_start_btn, actions=(do_start,), target=wait)
+    t_start_reset = transition(source=reset_wait, event=on_start_btn, actions=(do_start,), target=wait)
     t_next = transition(source=ready, event=on_next_btn, actions=(do_next,), target=wait)
     t_draw_done = transition(source=wait, event=draw, guard=is_done, actions=(save_snap, do_draw), target=completed)
     t_draw_run = transition(source=wait, event=draw, otherwise=True, actions=(save_snap, do_draw), target=ready)
+    t_draw_ready = transition(source=ready, event=draw, actions=(save_snap, do_draw), target=ready)
     t_reset_1 = transition(source=ready, event=on_reset_btn, actions=(do_reset,), target=reset_wait)
     t_reset_2 = transition(source=completed, event=on_reset_btn, actions=(do_reset,), target=reset_wait)
     t_reset_draw = transition(source=reset_wait, event=draw, actions=(save_snap, do_draw), target=idle)
     t_fin_1 = transition(source=idle, event=on_finish_btn, actions=(do_finish,), target=final)
     t_fin_2 = transition(source=ready, event=on_finish_btn, actions=(do_finish,), target=final)
     t_fin_3 = transition(source=completed, event=on_finish_btn, actions=(do_finish,), target=final)
-    t_fin_3 = transition(source=completed, event=on_finish_btn, actions=(do_finish,), target=final)
+    t_fin_4 = transition(source=wait, event=on_finish_btn, actions=(do_finish,), target=final)
+    t_fin_5 = transition(source=reset_wait, event=on_finish_btn, actions=(do_finish,), target=final)

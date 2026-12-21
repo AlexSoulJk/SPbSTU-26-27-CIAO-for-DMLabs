@@ -1,4 +1,4 @@
-"""View автомата Окучивания ."""
+"""View автомата Окучивания (MakeHeap)."""
 from __future__ import annotations
 from dataclasses import dataclass
 from ciao import (
@@ -6,46 +6,48 @@ from ciao import (
     action, guard, provided_command, required_command, transition,
 )
 from ..contracts import (
-    CalculationMode, ControlsPresentation, DataPresentation,
-    HeapSnapshot, SnapshotPhase, StartInput, StatusPresentation,
+    HeapInput, Phase, HeapSnapshot,
+    DataPresentation, ControlsPresentation, StatusPresentation,
 )
 
 
 @dataclass
-class ViewContext(AutomatonContext):
+class HeapViewContext(AutomatonContext):
     values: tuple[int, ...] = ()
     i: int = 0
+    l: int = 0
+    r: int = 0
     m: int = 0
-    mode: CalculationMode = CalculationMode.STEP_BY_STEP
-    phase: SnapshotPhase = SnapshotPhase.IDLE
+    swapped: bool = False
+    ticks: int = 0
+    phase: Phase = Phase.IDLE
 
 
-class HeapView(ViewAutomaton[ViewContext]):
+class HeapView(ViewAutomaton[HeapViewContext]):
     idle = State(initial=True)
-    step_ready = State()
-    step_pending = State()
-    continuous_running = State()
+    ready = State()
+    wait = State()
     completed = State()
-    reset_pending = State()
+    reset_wait = State()
     final = State(final=True)
 
     @provided_command(external=True)
-    def init_clicked(self, request: StartInput) -> None: ...
+    def on_start_btn(self, data: HeapInput) -> None: ...
 
     @provided_command(external=True)
-    def next_clicked(self) -> None: ...
+    def on_next_btn(self) -> None: ...
 
     @provided_command(external=True)
-    def reset_clicked(self) -> None: ...
+    def on_reset_btn(self) -> None: ...
 
     @provided_command(external=True)
-    def finish_clicked(self) -> None: ...
+    def on_finish_btn(self) -> None: ...
 
     @provided_command
-    def draw(self, snapshot: HeapSnapshot) -> None: ...
+    def draw(self, snap: HeapSnapshot) -> None: ...
 
     @required_command
-    def start(self, request: StartInput) -> None: ...
+    def start(self, data: HeapInput) -> None: ...
 
     @required_command
     def tick(self) -> None: ...
@@ -57,155 +59,100 @@ class HeapView(ViewAutomaton[ViewContext]):
     def finish(self) -> None: ...
 
     @required_command
-    def draw_completed(self) -> None: ...
+    def ret_comp(self) -> None: ...
 
     @required_command(external=True)
-    def render_data(self, presentation: DataPresentation) -> None: ...
+    def show_data(self, data: DataPresentation) -> None: ...
 
     @required_command(external=True)
-    def render_controls(self, presentation: ControlsPresentation) -> None: ...
+    def show_btns(self, btns: ControlsPresentation) -> None: ...
 
     @required_command(external=True)
-    def render_status(self, presentation: StatusPresentation) -> None: ...
+    def show_status(self, st: StatusPresentation) -> None: ...
+
+    @required_command(external=True)
+    def close_window(self) -> None: ...
 
     @guard
-    def step_mode(self, ctx: ViewContext, request: StartInput) -> bool:
-        return request.mode is CalculationMode.STEP_BY_STEP
-
-    @guard
-    def completed_snapshot(self, ctx: ViewContext, snapshot: HeapSnapshot) -> bool:
-        return snapshot.phase is SnapshotPhase.COMPLETED
+    def is_done(self, ctx: HeapViewContext, snap: HeapSnapshot) -> bool:
+        return snap.phase is Phase.DONE
 
     @action
-    def remember_start(self, ctx: ViewContext, request: StartInput) -> None:
-        ctx.values = request.values
-        ctx.i = 0
-        ctx.m = 0
-        ctx.mode = request.mode
-        ctx.phase = SnapshotPhase.IDLE
-
-    @action
-    def apply_snapshot(self, ctx: ViewContext, snapshot: HeapSnapshot) -> None:
-        print(f"apply_snapshot: i={snapshot.i}, m={snapshot.m}, phase={snapshot.phase}")
-        ctx.values = snapshot.values
-        ctx.i = snapshot.i
-        ctx.m = snapshot.m
-        ctx.phase = snapshot.phase
+    def save_snap(self, ctx: HeapViewContext, snap: HeapSnapshot) -> None:
+        ctx.values = snap.values
+        ctx.i = snap.i
+        ctx.l = snap.l
+        ctx.r = snap.r
+        ctx.m = snap.m
+        ctx.swapped = snap.swapped
+        ctx.ticks = snap.ticks
+        ctx.phase = snap.phase
 
     @staticmethod
-    def _data(ctx: ViewContext) -> DataPresentation:
-        return DataPresentation(ctx.values, ctx.i, ctx.m, ctx.phase)
+    def _make_status(ctx: HeapViewContext) -> str:
+        if ctx.phase is Phase.IDLE:
+            return "Введите массив и нажмите «Старт»."
+        if ctx.phase is Phase.DONE:
+            return f"Готово: тиков {ctx.ticks}."
+        return f"i={ctx.i}, m={ctx.m}, тиков {ctx.ticks}"
 
-    @staticmethod
-    def _idle_controls() -> ControlsPresentation:
-        return ControlsPresentation(True, True, False, False, False, False)
+    @action(emits=(start, show_btns, show_status))
+    def do_start(self, ctx: HeapViewContext, data: HeapInput, emits: Emits) -> None:
+        emits[self.start](data)
+        emits[self.show_btns](ControlsPresentation(False, False, False, False, False))
+        emits[self.show_status](StatusPresentation("Инициализация..."))
 
-    @staticmethod
-    def _step_controls(*, enabled: bool) -> ControlsPresentation:
-        return ControlsPresentation(False, False, True, enabled, False, False)
-
-    @staticmethod
-    def _running_controls() -> ControlsPresentation:
-        return ControlsPresentation(False, False, False, False, False, False)
-
-    @staticmethod
-    def _completed_controls() -> ControlsPresentation:
-        return ControlsPresentation(False, False, False, False, True, True)
-
-    @action(emits=(start, render_data, render_controls, render_status))
-    def publish_start(self, ctx: ViewContext, request: StartInput, emits: Emits) -> None:
-        emits[self.start](request)
-        emits[self.render_data](self._data(ctx))
-        controls = self._running_controls()
-        if request.mode is CalculationMode.STEP_BY_STEP:
-            controls = self._step_controls(enabled=True)
-        emits[self.render_controls](controls)
-        emits[self.render_status](StatusPresentation("Запущено"))
-
-    @action(emits=(tick, render_controls, render_status))
-    def publish_next(self, ctx: ViewContext, emits: Emits) -> None:
+    @action(emits=(tick, show_btns, show_status))
+    def do_next(self, ctx: HeapViewContext, emits: Emits) -> None:
         emits[self.tick]()
-        emits[self.render_controls](self._step_controls(enabled=False))
-        emits[self.render_status](StatusPresentation("Выполняется шаг"))
+        emits[self.show_btns](ControlsPresentation(False, False, False, False, False))
+        emits[self.show_status](StatusPresentation("Выполняется шаг..."))
 
-    @action(emits=(render_data, render_controls, render_status, draw_completed))
-    def publish_snapshot(self, ctx: ViewContext, emits: Emits) -> None:
-        print(f"publish_snapshot: i={ctx.i}, m={ctx.m}, phase={ctx.phase}")
-        emits[self.render_data](self._data(ctx))
-        if ctx.phase is SnapshotPhase.RUNNING:
-            controls = self._step_controls(enabled=True)
-            status = "Можно выполнить следующий шаг"
-        elif ctx.phase is SnapshotPhase.COMPLETED:
-            controls = self._completed_controls()
-            status = "Готово"
+    @action(emits=(show_data, show_btns, show_status, ret_comp))
+    def do_draw(self, ctx: HeapViewContext, emits: Emits) -> None:
+        emits[self.show_data](
+            DataPresentation(
+                values=ctx.values, i=ctx.i, l=ctx.l, r=ctx.r,
+                m=ctx.m, swapped=ctx.swapped, ticks=ctx.ticks,
+            )
+        )
+        if ctx.phase is Phase.RUN:
+            btns = ControlsPresentation(False, False, True, True, True)
+        elif ctx.phase is Phase.DONE:
+            btns = ControlsPresentation(False, False, False, True, True)
         else:
-            controls = self._idle_controls()
-            status = "Введите данные и запустите"
-        emits[self.render_controls](controls)
-        emits[self.render_status](StatusPresentation(status))
-        emits[self.draw_completed]()
+            btns = ControlsPresentation(True, True, False, False, True)
+        emits[self.show_btns](btns)
+        emits[self.show_status](StatusPresentation(self._make_status(ctx)))
+        emits[self.ret_comp]()
 
-    @action(emits=(reset, render_controls, render_status))
-    def publish_reset(self, ctx: ViewContext, emits: Emits) -> None:
+    @action(emits=(reset, show_btns, show_status))
+    def do_reset(self, ctx: HeapViewContext, emits: Emits) -> None:
         emits[self.reset]()
-        emits[self.render_controls](self._running_controls())
-        emits[self.render_status](StatusPresentation("Выполняется сброс"))
+        emits[self.show_btns](ControlsPresentation(False, False, False, False, False))
+        emits[self.show_status](StatusPresentation("Сброс..."))
 
-    @action(emits=(finish, render_controls, render_status))
-    def publish_finish(self, ctx: ViewContext, emits: Emits) -> None:
+    @action(emits=(finish, show_btns, show_status, close_window))
+    def do_finish(self, ctx: HeapViewContext, emits: Emits) -> None:
         emits[self.finish]()
-        emits[self.render_controls](self._running_controls())
-        emits[self.render_status](StatusPresentation("Работа завершена"))
+        emits[self.show_btns](ControlsPresentation(False, False, False, False, False))
+        emits[self.show_status](StatusPresentation("Завершено."))
+        emits[self.close_window]()
 
-    on_step_init = transition(
-        source=idle, event=init_clicked, guard=step_mode,
-        actions=(remember_start, publish_start),
-        target=step_ready,
-    )
-    on_automatic_init = transition(
-        source=idle, event=init_clicked, otherwise=True,
-        actions=(remember_start, publish_start),
-        target=continuous_running,
-    )
-    on_next = transition(
-        source=step_ready, event=next_clicked,
-        actions=(publish_next,), target=step_pending,
-    )
-    on_completed_step_draw = transition(
-        source=step_pending, event=draw, guard=completed_snapshot,
-        actions=(apply_snapshot, publish_snapshot),
-        target=completed,
-    )
-    on_running_step_draw = transition(
-        source=step_pending, event=draw, otherwise=True,
-        actions=(apply_snapshot, publish_snapshot),
-        target=step_ready,
-    )
-    on_step_ready_completed_draw = transition(
-        source=step_ready, event=draw, guard=completed_snapshot,
-        actions=(apply_snapshot, publish_snapshot),
-        target=completed,
-    )
-    on_step_ready_running_draw = transition(
-        source=step_ready, event=draw, otherwise=True,
-        actions=(apply_snapshot, publish_snapshot),
-        target=step_ready,
-    )
-    on_automatic_draw = transition(
-        source=continuous_running, event=draw,
-        actions=(apply_snapshot, publish_snapshot),
-        target=completed,
-    )
-    on_reset = transition(
-        source=completed, event=reset_clicked,
-        actions=(publish_reset,), target=reset_pending,
-    )
-    on_reset_draw = transition(
-        source=reset_pending, event=draw,
-        actions=(apply_snapshot, publish_snapshot),
-        target=idle,
-    )
-    on_finish = transition(
-        source=completed, event=finish_clicked,
-        actions=(publish_finish,), target=final,
-    )
+    t_start = transition(source=idle, event=on_start_btn, actions=(do_start,), target=wait)
+    t_start_ready = transition(source=ready, event=on_start_btn, actions=(do_start,), target=wait)
+    t_start_completed = transition(source=completed, event=on_start_btn, actions=(do_start,), target=wait)
+    t_start_wait = transition(source=wait, event=on_start_btn, actions=(do_start,), target=wait)
+    t_start_reset = transition(source=reset_wait, event=on_start_btn, actions=(do_start,), target=wait)
+    t_next = transition(source=ready, event=on_next_btn, actions=(do_next,), target=wait)
+    t_draw_done = transition(source=wait, event=draw, guard=is_done, actions=(save_snap, do_draw), target=completed)
+    t_draw_run = transition(source=wait, event=draw, otherwise=True, actions=(save_snap, do_draw), target=ready)
+    t_draw_ready = transition(source=ready, event=draw, actions=(save_snap, do_draw), target=ready)
+    t_reset_1 = transition(source=ready, event=on_reset_btn, actions=(do_reset,), target=reset_wait)
+    t_reset_2 = transition(source=completed, event=on_reset_btn, actions=(do_reset,), target=reset_wait)
+    t_reset_draw = transition(source=reset_wait, event=draw, actions=(save_snap, do_draw), target=idle)
+    t_fin_1 = transition(source=idle, event=on_finish_btn, actions=(do_finish,), target=final)
+    t_fin_2 = transition(source=ready, event=on_finish_btn, actions=(do_finish,), target=final)
+    t_fin_3 = transition(source=completed, event=on_finish_btn, actions=(do_finish,), target=final)
+    t_fin_4 = transition(source=wait, event=on_finish_btn, actions=(do_finish,), target=final)
+    t_fin_5 = transition(source=reset_wait, event=on_finish_btn, actions=(do_finish,), target=final)

@@ -13,6 +13,7 @@ class Phase(str, Enum):
 @dataclass(frozen=True, slots=True)
 class KarnaughInput:
     n: int
+    mode: str  # "step" или "auto"
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +31,7 @@ class KarnaughSnapshot:
     col_codes: tuple[str, ...]
     matrix: tuple[tuple[str, ...], ...]
     step: int
+    ticks: int
     phase: Phase
 
 
@@ -48,6 +50,7 @@ class DataPresentation:
     col_codes: tuple[str, ...]
     matrix: tuple[tuple[str, ...], ...]
     step: int
+    ticks: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +65,12 @@ class ControlsPresentation:
 @dataclass(frozen=True, slots=True)
 class StatusPresentation:
     text: str
+
+
+def validate_n(n: int) -> str | None:
+    if n < 1 or n > 6:
+        return f"Ошибка: n должно быть от 1 до 6 (получено {n})."
+    return None
 
 
 def gray_code(x: int, bits: int) -> str:

@@ -27,6 +27,7 @@ def build_program() -> GrayApp:
             Connection((view, GrayView.finish), (ctrl, GrayController.finish)),
             Connection((ctrl, GrayController.draw), (view, GrayView.draw)),
             Connection((view, GrayView.ret_comp), (ctrl, GrayController.ret_comp)),
+            Connection((ctrl, GrayController.continue_run), (ctrl, GrayController.tick)),
         ),
     )
     return GrayApp(program, ctrl, view)

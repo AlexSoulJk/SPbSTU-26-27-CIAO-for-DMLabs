@@ -1,11 +1,11 @@
-"""Controller автомата Окучивания"""
+"""Controller автомата Окучивания (MakeHeap)."""
 from __future__ import annotations
 from dataclasses import dataclass, field
 from ciao import (
     AutomatonContext, ControllerAutomaton, Emit, State,
     action, guard, provided_command, required_command, transition,
 )
-from ..contracts import CalculationMode, StartInput, HeapSnapshot, SnapshotPhase
+from ..contracts import HeapInput, HeapSnapshot, Phase
 
 
 @dataclass
@@ -16,20 +16,21 @@ class HeapContext(AutomatonContext):
     l: int = 0
     r: int = 0
     m: int = 0
-    mode: CalculationMode = CalculationMode.STEP_BY_STEP
-    pending_phase: SnapshotPhase = SnapshotPhase.IDLE
+    swapped: bool = False
+    ticks: int = 0
+    mode: str = "step"
+    next_phase: Phase = Phase.IDLE
 
 
 class HeapController(ControllerAutomaton[HeapContext]):
     idle = State(initial=True)
-    running_step = State()
-    running_all = State()
-    publishing = State()
+    ready = State()
+    wait = State()
     completed = State()
     done = State(final=True)
 
     @provided_command
-    def start(self, request: StartInput) -> None: ...
+    def start(self, data: HeapInput) -> None: ...
 
     @provided_command
     def tick(self) -> None: ...
@@ -41,156 +42,145 @@ class HeapController(ControllerAutomaton[HeapContext]):
     def finish(self) -> None: ...
 
     @provided_command
-    def draw_completed(self) -> None: ...
+    def ret_comp(self) -> None: ...
 
     @required_command
-    def draw(self, snapshot: HeapSnapshot) -> None: ...
+    def draw(self, snap: HeapSnapshot) -> None: ...
 
     @required_command
     def continue_run(self) -> None: ...
 
     @guard
-    def is_step(self, ctx: HeapContext, request: StartInput) -> bool:
-        return request.mode is CalculationMode.STEP_BY_STEP
+    def is_valid_step(self, ctx: HeapContext, data: HeapInput) -> bool:
+        return len(data.values) > 0 and data.mode == "step"
 
     @guard
-    def has_more(self, ctx: HeapContext) -> bool:
-        return ctx.i >= 1
+    def is_valid_auto(self, ctx: HeapContext, data: HeapInput) -> bool:
+        return len(data.values) > 0 and data.mode == "auto"
 
     @guard
-    def need_swap(self, ctx: HeapContext) -> bool:
-        return ctx.i != ctx.m
+    def is_run_step(self, ctx: HeapContext) -> bool:
+        return ctx.next_phase is Phase.RUN and ctx.mode == "step"
 
     @guard
-    def pending_running(self, ctx: HeapContext) -> bool:
-        return ctx.pending_phase is SnapshotPhase.RUNNING
+    def is_run_auto(self, ctx: HeapContext) -> bool:
+        return ctx.next_phase is Phase.RUN and ctx.mode == "auto"
 
     @guard
-    def pending_completed(self, ctx: HeapContext) -> bool:
-        return ctx.pending_phase is SnapshotPhase.COMPLETED
-
-    @guard
-    def pending_running_swap(self, ctx: HeapContext) -> bool:
-        return ctx.pending_phase is SnapshotPhase.RUNNING and ctx.i != ctx.m
-
-    @guard
-    def pending_running_no_swap(self, ctx: HeapContext) -> bool:
-        return ctx.pending_phase is SnapshotPhase.RUNNING and ctx.i == ctx.m
+    def is_done(self, ctx: HeapContext) -> bool:
+        return ctx.next_phase is Phase.DONE
 
     @action
-    def initialize(self, ctx: HeapContext, request: StartInput) -> None:
-        ctx.values = list(request.values)
+    def init_heap(self, ctx: HeapContext, data: HeapInput) -> None:
+        ctx.values = list(data.values)
         ctx.n = len(ctx.values)
         ctx.i = ctx.n // 2
         ctx.l = 0
         ctx.r = 0
         ctx.m = 0
-        ctx.mode = request.mode
-        ctx.pending_phase = SnapshotPhase.IDLE
+        ctx.swapped = False
+        ctx.ticks = 0
+        ctx.mode = data.mode
+        ctx.next_phase = Phase.RUN
 
     @action
-    def reset_initialize(self, ctx: HeapContext) -> None:
+    def reject_invalid(self, ctx: HeapContext, data: HeapInput) -> None:
+        ctx.next_phase = Phase.IDLE
+        ctx.ticks = 0
+
+    @action
+    def step_down(self, ctx: HeapContext) -> None:
+        """Один шаг просеивания: найти max среди i,l,r, обменять или уменьшить i."""
+        if ctx.i < 1:
+            ctx.next_phase = Phase.DONE
+            return
+        ctx.l = 2 * ctx.i
+        ctx.r = 2 * ctx.i + 1
+        ctx.m = ctx.i
+        if ctx.l <= ctx.n and ctx.values[ctx.l - 1] > ctx.values[ctx.m - 1]:
+            ctx.m = ctx.l
+        if ctx.r <= ctx.n and ctx.values[ctx.r - 1] > ctx.values[ctx.m - 1]:
+            ctx.m = ctx.r
+        ctx.ticks += 1  # сравнение
+        if ctx.i != ctx.m:
+            ctx.values[ctx.i - 1], ctx.values[ctx.m - 1] = (
+                ctx.values[ctx.m - 1],
+                ctx.values[ctx.i - 1],
+            )
+            ctx.i = ctx.m
+            ctx.swapped = True
+            ctx.ticks += 1  # обмен
+        else:
+            ctx.i -= 1
+            ctx.swapped = False
+            if ctx.i < 1:
+                ctx.next_phase = Phase.DONE
+
+    @action
+    def clear_heap(self, ctx: HeapContext) -> None:
         ctx.i = ctx.n // 2
         ctx.l = 0
         ctx.r = 0
         ctx.m = 0
-        ctx.pending_phase = SnapshotPhase.IDLE
-
-    @action
-    def compute_children(self, ctx: HeapContext) -> None:
-        ctx.l = 2 * ctx.i
-        ctx.r = 2 * ctx.i + 1
-        ctx.m = ctx.i
-
-    @action
-    def compare_left(self, ctx: HeapContext) -> None:
-        if ctx.l <= ctx.n and ctx.values[ctx.l - 1] > ctx.values[ctx.m - 1]:
-            ctx.m = ctx.l
-
-    @action
-    def compare_right(self, ctx: HeapContext) -> None:
-        if ctx.r <= ctx.n and ctx.values[ctx.r - 1] > ctx.values[ctx.m - 1]:
-            ctx.m = ctx.r
-
-    @action
-    def do_swap(self, ctx: HeapContext) -> None:
-        ctx.values[ctx.i - 1], ctx.values[ctx.m - 1] = (
-            ctx.values[ctx.m - 1],
-            ctx.values[ctx.i - 1],
-        )
-        ctx.i = ctx.m
-
-    @action
-    def decrease_i(self, ctx: HeapContext) -> None:
-        ctx.i -= 1
-
-    @action
-    def mark_running(self, ctx: HeapContext) -> None:
-        ctx.pending_phase = SnapshotPhase.RUNNING
-
-    @action
-    def mark_completed(self, ctx: HeapContext) -> None:
-        ctx.pending_phase = SnapshotPhase.COMPLETED
+        ctx.swapped = False
+        ctx.ticks = 0
+        ctx.next_phase = Phase.IDLE
 
     @action(emit=draw)
-    def publish_snapshot(self, ctx: HeapContext, emit: Emit) -> None:
-        emit(HeapSnapshot(tuple(ctx.values), ctx.i, ctx.l, ctx.r, ctx.m, ctx.pending_phase))
+    def send_snap(self, ctx: HeapContext, emit: Emit) -> None:
+        emit(
+            HeapSnapshot(
+                values=tuple(ctx.values),
+                i=ctx.i, l=ctx.l, r=ctx.r, m=ctx.m,
+                swapped=ctx.swapped, ticks=ctx.ticks,
+                phase=ctx.next_phase,
+            )
+        )
 
     @action(emit=continue_run)
     def schedule_next(self, ctx: HeapContext, emit: Emit) -> None:
         emit()
 
     on_start_step = transition(
-        source=idle, event=start, guard=is_step,
-        actions=(initialize, mark_running),
-        target=running_step,
+        source=idle, event=start, guard=is_valid_step,
+        actions=(init_heap, send_snap), target=wait,
     )
     on_start_auto = transition(
+        source=idle, event=start, guard=is_valid_auto,
+        actions=(init_heap, send_snap), target=wait,
+    )
+    on_start_invalid = transition(
         source=idle, event=start, otherwise=True,
-        actions=(initialize, schedule_next),
-        target=running_all,
+        actions=(reject_invalid, send_snap), target=wait,
     )
     on_tick = transition(
-        source=running_step, event=tick, guard=has_more,
-        actions=(compute_children, compare_left, compare_right, mark_running, publish_snapshot),
-        target=publishing,
+        source=ready, event=tick,
+        actions=(step_down, send_snap), target=wait,
     )
-    on_last_tick = transition(
-        source=running_step, event=tick, otherwise=True,
-        actions=(mark_completed, publish_snapshot),
-        target=publishing,
+    on_ret_run_step = transition(
+        source=wait, event=ret_comp, guard=is_run_step,
+        actions=(), target=ready,
     )
-    on_auto_tick = transition(
-        source=running_all, event=tick, guard=has_more,
-        actions=(compute_children, compare_left, compare_right, schedule_next),
-        target=running_all,
+    on_ret_run_auto = transition(
+        source=wait, event=ret_comp, guard=is_run_auto,
+        actions=(schedule_next,), target=ready,
     )
-    on_last_auto_tick = transition(
-        source=running_all, event=tick, otherwise=True,
-        actions=(mark_completed, publish_snapshot),
-        target=publishing,
-    )
-    on_running_draw_swap = transition(
-        source=publishing, event=draw_completed, guard=pending_running_swap,
-        actions=(do_swap, publish_snapshot),
-        target=publishing,
-    )
-    on_running_draw_no_swap = transition(
-        source=publishing, event=draw_completed, guard=pending_running_no_swap,
-        actions=(decrease_i,),
-        target=running_step,
-    )
-    on_completed_draw_completed = transition(
-        source=publishing, event=draw_completed, guard=pending_completed,
+    on_ret_done = transition(
+        source=wait, event=ret_comp, guard=is_done,
         target=completed,
     )
-    on_idle_draw_completed = transition(
-        source=publishing, event=draw_completed, otherwise=True,
+    on_ret_idle = transition(
+        source=wait, event=ret_comp, otherwise=True,
         target=idle,
     )
-    on_reset = transition(
-        source=completed, event=reset,
-        actions=(reset_initialize, mark_running, publish_snapshot),
-        target=publishing,
+    on_reset_1 = transition(
+        source=ready, event=reset,
+        actions=(clear_heap, send_snap), target=wait,
     )
-    on_finish = transition(source=completed, event=finish, target=done)
+    on_reset_2 = transition(
+        source=completed, event=reset,
+        actions=(clear_heap, send_snap), target=wait,
+    )
+    on_fin_1 = transition(source=idle, event=finish, target=done)
+    on_fin_2 = transition(source=ready, event=finish, target=done)
+    on_fin_3 = transition(source=completed, event=finish, target=done)

@@ -25,6 +25,8 @@ class KarnaughContext(AutomatonContext):
     col_codes: list[str] = field(default_factory=list)
     matrix: list[list[str]] = field(default_factory=list)
     step: int = 0
+    ticks: int = 0
+    mode: str = "step"
     next_phase: Phase = Phase.IDLE
 
 
@@ -53,9 +55,24 @@ class KarnaughController(ControllerAutomaton[KarnaughContext]):
     @required_command
     def draw(self, snap: KarnaughSnapshot) -> None: ...
 
+    @required_command
+    def continue_run(self) -> None: ...
+
     @guard
-    def is_run(self, ctx: KarnaughContext) -> bool:
-        return ctx.next_phase is Phase.RUN
+    def is_valid_step(self, ctx: KarnaughContext, data: KarnaughInput) -> bool:
+        return 1 <= data.n <= 6 and data.mode == "step"
+
+    @guard
+    def is_valid_auto(self, ctx: KarnaughContext, data: KarnaughInput) -> bool:
+        return 1 <= data.n <= 6 and data.mode == "auto"
+
+    @guard
+    def is_run_step(self, ctx: KarnaughContext) -> bool:
+        return ctx.next_phase is Phase.RUN and ctx.mode == "step"
+
+    @guard
+    def is_run_auto(self, ctx: KarnaughContext) -> bool:
+        return ctx.next_phase is Phase.RUN and ctx.mode == "auto"
 
     @guard
     def is_done(self, ctx: KarnaughContext) -> bool:
@@ -63,7 +80,7 @@ class KarnaughController(ControllerAutomaton[KarnaughContext]):
 
     @action
     def init_map(self, ctx: KarnaughContext, data: KarnaughInput) -> None:
-        n = max(1, min(data.n, 6))
+        n = data.n
         ctx.n = n
         ctx.k = n // 2
         col_bits = n - ctx.k
@@ -80,10 +97,18 @@ class KarnaughController(ControllerAutomaton[KarnaughContext]):
         ctx.col_codes = [gray_code(idx, col_bits) for idx in range(ctx.c)]
         ctx.matrix = [["" for _ in range(ctx.c)] for _ in range(ctx.r)]
         ctx.step = 0
+        ctx.ticks = 0
+        ctx.mode = data.mode
         ctx.next_phase = Phase.RUN
 
     @action
+    def reject_invalid(self, ctx: KarnaughContext, data: KarnaughInput) -> None:
+        ctx.next_phase = Phase.IDLE
+        ctx.ticks = 0
+
+    @action
     def fill_cell(self, ctx: KarnaughContext) -> None:
+        ctx.ticks += 1
         ctx.cur_i = ctx.i
         ctx.cur_j = ctx.j
         ctx.g_i = ctx.row_codes[ctx.i]
@@ -91,13 +116,11 @@ class KarnaughController(ControllerAutomaton[KarnaughContext]):
         ctx.val = ctx.g_i + ctx.g_j
         ctx.matrix[ctx.i][ctx.j] = ctx.val
         ctx.step += 1
-
         if ctx.j + 1 < ctx.c:
             ctx.j += 1
         else:
             ctx.j = 0
             ctx.i += 1
-
         ctx.next_phase = Phase.DONE if ctx.i >= ctx.r else Phase.RUN
 
     @action
@@ -111,51 +134,67 @@ class KarnaughController(ControllerAutomaton[KarnaughContext]):
         ctx.val = ""
         ctx.matrix = [["" for _ in range(ctx.c)] for _ in range(ctx.r)]
         ctx.step = 0
+        ctx.ticks = 0
         ctx.next_phase = Phase.IDLE
 
     @action(emit=draw)
     def send_snap(self, ctx: KarnaughContext, emit: Emit) -> None:
         emit(
             KarnaughSnapshot(
-                n=ctx.n,
-                k=ctx.k,
-                r=ctx.r,
-                c=ctx.c,
-                cur_i=ctx.cur_i,
-                cur_j=ctx.cur_j,
-                g_i=ctx.g_i,
-                g_j=ctx.g_j,
-                val=ctx.val,
+                n=ctx.n, k=ctx.k, r=ctx.r, c=ctx.c,
+                cur_i=ctx.cur_i, cur_j=ctx.cur_j,
+                g_i=ctx.g_i, g_j=ctx.g_j, val=ctx.val,
                 row_codes=tuple(ctx.row_codes),
                 col_codes=tuple(ctx.col_codes),
                 matrix=tuple(tuple(row) for row in ctx.matrix),
-                step=ctx.step,
+                step=ctx.step, ticks=ctx.ticks,
                 phase=ctx.next_phase,
             )
         )
 
-    on_start = transition(
-        source=idle, event=start,
+    @action(emit=continue_run)
+    def schedule_next(self, ctx: KarnaughContext, emit: Emit) -> None:
+        emit()
+
+    on_start_step = transition(
+        source=idle, event=start, guard=is_valid_step,
         actions=(init_map, send_snap), target=wait,
+    )
+    on_start_auto = transition(
+        source=idle, event=start, guard=is_valid_auto,
+        actions=(init_map, send_snap), target=wait,
+    )
+    on_start_invalid = transition(
+        source=idle, event=start, otherwise=True,
+        actions=(reject_invalid, send_snap), target=wait,
     )
     on_tick = transition(
         source=ready, event=tick,
         actions=(fill_cell, send_snap), target=wait,
     )
-    on_ret_run = transition(
-        source=wait, event=ret_comp, guard=is_run, target=ready,
+    on_ret_run_step = transition(
+        source=wait, event=ret_comp, guard=is_run_step,
+        actions=(), target=ready,
+    )
+    on_ret_run_auto = transition(
+        source=wait, event=ret_comp, guard=is_run_auto,
+        actions=(schedule_next,), target=ready,
     )
     on_ret_done = transition(
-        source=wait, event=ret_comp, guard=is_done, target=completed,
+        source=wait, event=ret_comp, guard=is_done,
+        target=completed,
     )
     on_ret_idle = transition(
-        source=wait, event=ret_comp, otherwise=True, target=idle,
+        source=wait, event=ret_comp, otherwise=True,
+        target=idle,
     )
     on_reset_1 = transition(
-        source=ready, event=reset, actions=(clear_map, send_snap), target=wait,
+        source=ready, event=reset,
+        actions=(clear_map, send_snap), target=wait,
     )
     on_reset_2 = transition(
-        source=completed, event=reset, actions=(clear_map, send_snap), target=wait,
+        source=completed, event=reset,
+        actions=(clear_map, send_snap), target=wait,
     )
     on_fin_1 = transition(source=idle, event=finish, target=done)
     on_fin_2 = transition(source=ready, event=finish, target=done)

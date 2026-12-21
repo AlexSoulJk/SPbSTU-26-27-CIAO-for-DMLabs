@@ -2,29 +2,32 @@
 from __future__ import annotations
 from dataclasses import dataclass
 from ciao import AutomatonObject, Connection, Program
-from .automatos import HeapController, HeapView, HeapContext, ViewContext
+from .automatos import (
+    HeapController, HeapContext,
+    HeapView, HeapViewContext,
+)
 
 
 @dataclass(frozen=True)
-class Sample:
+class HeapApp:
     program: Program
-    controller: AutomatonObject
+    ctrl: AutomatonObject
     view: AutomatonObject
 
 
-def build_sample() -> Sample:
-    controller = AutomatonObject("controller", HeapController, HeapContext())
-    view = AutomatonObject("view", HeapView, ViewContext())
+def build_program() -> HeapApp:
+    ctrl = AutomatonObject("controller", HeapController, HeapContext())
+    view = AutomatonObject("view", HeapView, HeapViewContext())
     program = Program(
-        objects=(controller, view),
+        objects=(ctrl, view),
         connections=(
-            Connection((view, HeapView.start), (controller, HeapController.start)),
-            Connection((view, HeapView.tick), (controller, HeapController.tick)),
-            Connection((view, HeapView.reset), (controller, HeapController.reset)),
-            Connection((view, HeapView.finish), (controller, HeapController.finish)),
-            Connection((controller, HeapController.draw), (view, HeapView.draw)),
-            Connection((view, HeapView.draw_completed), (controller, HeapController.draw_completed)),
-            Connection((controller, HeapController.continue_run), (controller, HeapController.tick)),
+            Connection((view, HeapView.start), (ctrl, HeapController.start)),
+            Connection((view, HeapView.tick), (ctrl, HeapController.tick)),
+            Connection((view, HeapView.reset), (ctrl, HeapController.reset)),
+            Connection((view, HeapView.finish), (ctrl, HeapController.finish)),
+            Connection((ctrl, HeapController.draw), (view, HeapView.draw)),
+            Connection((view, HeapView.ret_comp), (ctrl, HeapController.ret_comp)),
+            Connection((ctrl, HeapController.continue_run), (ctrl, HeapController.tick)),
         ),
     )
-    return Sample(program, controller, view)
+    return HeapApp(program, ctrl, view)

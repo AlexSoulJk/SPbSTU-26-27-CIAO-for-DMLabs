@@ -1,24 +1,19 @@
-"""DTO для визуализатора Окучивания """
+"""DTO для визуализатора Окучивания (MakeHeap)."""
 from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
 
-class CalculationMode(str, Enum):
-    STEP_BY_STEP = "step_by_step"
-    RUN_TO_COMPLETION = "run_to_completion"
-
-
-class SnapshotPhase(str, Enum):
+class Phase(str, Enum):
     IDLE = "idle"
-    RUNNING = "running"
-    COMPLETED = "completed"
+    RUN = "run"
+    DONE = "done"
 
 
 @dataclass(frozen=True, slots=True)
-class StartInput:
+class HeapInput:
     values: tuple[int, ...]
-    mode: CalculationMode
+    mode: str  # "step" или "auto"
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,27 +23,42 @@ class HeapSnapshot:
     l: int
     r: int
     m: int
-    phase: SnapshotPhase
+    swapped: bool
+    ticks: int
+    phase: Phase
 
 
 @dataclass(frozen=True, slots=True)
 class DataPresentation:
     values: tuple[int, ...]
     i: int
+    l: int
+    r: int
     m: int
-    phase: SnapshotPhase
+    swapped: bool
+    ticks: int
 
 
 @dataclass(frozen=True, slots=True)
 class ControlsPresentation:
-    show_init: bool
-    mode_enabled: bool
-    show_next: bool
-    next_enabled: bool
-    show_reset: bool
-    show_finish: bool
+    start: bool
+    inp: bool
+    next: bool
+    reset: bool
+    finish: bool
 
 
 @dataclass(frozen=True, slots=True)
 class StatusPresentation:
     text: str
+
+
+def parse_values(text: str) -> tuple[int, ...] | None:
+    """Разбирает строку в массив целых чисел. Возвращает None при ошибке."""
+    parts = text.replace(",", " ").split()
+    if not parts:
+        return None
+    try:
+        return tuple(int(p) for p in parts)
+    except ValueError:
+        return None

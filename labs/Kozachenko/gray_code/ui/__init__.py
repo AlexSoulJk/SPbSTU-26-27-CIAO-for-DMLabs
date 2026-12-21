@@ -1,2 +1,1 @@
-from .gray_window import GrayWindow
-__all__ = ["GrayWindow"]
+# Пакет UI Кода Грея

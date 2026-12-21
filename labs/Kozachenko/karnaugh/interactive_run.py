@@ -32,6 +32,7 @@ def main():
     conn.bind_command((app.view, KarnaughView.show_data), win.show_data)
     conn.bind_command((app.view, KarnaughView.show_btns), win.show_btns)
     conn.bind_command((app.view, KarnaughView.show_status), win.show_status)
+    conn.bind_command((app.view, KarnaughView.close_window), win.close_window)
 
     root.mainloop()
 

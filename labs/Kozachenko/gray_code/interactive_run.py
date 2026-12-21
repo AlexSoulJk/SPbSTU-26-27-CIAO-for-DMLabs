@@ -32,6 +32,7 @@ def main():
     conn.bind_command((app.view, GrayView.show_data), win.show_data)
     conn.bind_command((app.view, GrayView.show_btns), win.show_btns)
     conn.bind_command((app.view, GrayView.show_status), win.show_status)
+    conn.bind_command((app.view, GrayView.close_window), win.close_window)
 
     root.mainloop()
 

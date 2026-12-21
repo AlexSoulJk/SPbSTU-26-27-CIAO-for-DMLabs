@@ -1,8 +1,9 @@
-"""Окно Tkinter для визуализатора Карты Карно."""
+"""Окно Tkinter для Карты Карно."""
 import tkinter as tk
 from tkinter import messagebox
 from ..contracts import (
     KarnaughInput, DataPresentation, ControlsPresentation, StatusPresentation,
+    validate_n,
 )
 
 
@@ -14,7 +15,11 @@ class KarnaughWindow(tk.Frame):
         self.canvas = tk.Canvas(self, width=800, height=400, bg="white")
         self.canvas.pack(pady=10)
 
-        self.status_label = tk.Label(self, text="", font=("Arial", 14))
+        self.status_label = tk.Label(
+            self,
+            text="Выберите n (1..6) и нажмите «Старт».",
+            font=("Arial", 14),
+        )
         self.status_label.pack(pady=5)
 
         self.input_frame = tk.Frame(self)
@@ -24,14 +29,18 @@ class KarnaughWindow(tk.Frame):
         self.n_entry.insert(0, "3")
         self.n_entry.pack(side=tk.LEFT, padx=5)
 
+        self.mode_var = tk.StringVar(value="step")
+        tk.Radiobutton(self.input_frame, text="Пошаговый", variable=self.mode_var, value="step").pack(side=tk.LEFT)
+        tk.Radiobutton(self.input_frame, text="До конца", variable=self.mode_var, value="auto").pack(side=tk.LEFT)
+
         self.controls_frame = tk.Frame(self)
         self.controls_frame.pack(pady=10)
 
         self.btn_start = tk.Button(self.controls_frame, text="Старт", width=12)
         self.btn_start.pack(side=tk.LEFT, padx=5)
-        self.btn_next = tk.Button(self.controls_frame, text="Шаг", width=12)
+        self.btn_next = tk.Button(self.controls_frame, text="Шаг", width=12, state="disabled")
         self.btn_next.pack(side=tk.LEFT, padx=5)
-        self.btn_reset = tk.Button(self.controls_frame, text="Сброс", width=12)
+        self.btn_reset = tk.Button(self.controls_frame, text="Сброс", width=12, state="disabled")
         self.btn_reset.pack(side=tk.LEFT, padx=5)
         self.btn_finish = tk.Button(self.controls_frame, text="Завершить", width=12)
         self.btn_finish.pack(side=tk.LEFT, padx=5)
@@ -40,8 +49,13 @@ class KarnaughWindow(tk.Frame):
         try:
             n = int(self.n_entry.get())
         except ValueError:
-            n = 3
-        return KarnaughInput(n=n)
+            messagebox.showerror("Ошибка", "n должно быть целым числом от 1 до 6.")
+            return KarnaughInput(n=-1, mode=self.mode_var.get())
+        err = validate_n(n)
+        if err:
+            messagebox.showerror("Ошибка", err)
+            return KarnaughInput(n=-1, mode=self.mode_var.get())
+        return KarnaughInput(n=n, mode=self.mode_var.get())
 
     def show_data(self, data: DataPresentation):
         self.canvas.delete("all")
@@ -73,6 +87,9 @@ class KarnaughWindow(tk.Frame):
 
     def show_status(self, st: StatusPresentation):
         self.status_label.config(text=st.text)
+
+    def close_window(self) -> None:
+        self.winfo_toplevel().destroy()
 
     def show_error(self, error: Exception) -> None:
         messagebox.showerror("Ошибка", str(error))

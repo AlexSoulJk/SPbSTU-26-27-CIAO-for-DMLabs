@@ -26,6 +26,7 @@ class KarnaughViewContext(AutomatonContext):
     col_codes: tuple[str, ...] = ()
     matrix: tuple[tuple[str, ...], ...] = ()
     step: int = 0
+    ticks: int = 0
     phase: Phase = Phase.IDLE
 
 
@@ -76,6 +77,9 @@ class KarnaughView(ViewAutomaton[KarnaughViewContext]):
     @required_command(external=True)
     def show_status(self, st: StatusPresentation) -> None: ...
 
+    @required_command(external=True)
+    def close_window(self) -> None: ...
+
     @guard
     def is_done(self, ctx: KarnaughViewContext, snap: KarnaughSnapshot) -> bool:
         return snap.phase is Phase.DONE
@@ -95,31 +99,30 @@ class KarnaughView(ViewAutomaton[KarnaughViewContext]):
         ctx.col_codes = snap.col_codes
         ctx.matrix = snap.matrix
         ctx.step = snap.step
+        ctx.ticks = snap.ticks
         ctx.phase = snap.phase
 
     @staticmethod
     def _make_status(ctx: KarnaughViewContext) -> str:
         if ctx.phase is Phase.IDLE:
-            return "Выберите n (от 1 до 6) и нажмите «Старт»."
-        if ctx.cur_i is None or ctx.cur_j is None:
-            return f"Карта {ctx.r}x{ctx.c} готова. Нажмите «Следующий шаг»."
-
-        msg = f"Шаг {ctx.step}: M[{ctx.cur_i}, {ctx.cur_j}] = {ctx.val}"
+            return "Выберите n (1..6) и нажмите «Старт»."
         if ctx.phase is Phase.DONE:
-            return f"{msg}. Карта Карно полностью заполнена ({ctx.r * ctx.c} ячеек)."
-        return msg
+            return f"Готово: {ctx.r * ctx.c} ячеек, тиков {ctx.ticks}."
+        if ctx.cur_i is None or ctx.cur_j is None:
+            return "Карта инициализирована."
+        return f"Шаг {ctx.step}: M[{ctx.cur_i}, {ctx.cur_j}] = {ctx.val}, тиков {ctx.ticks}"
 
     @action(emits=(start, show_btns, show_status))
     def do_start(self, ctx: KarnaughViewContext, data: KarnaughInput, emits: Emits) -> None:
         emits[self.start](data)
         emits[self.show_btns](ControlsPresentation(False, False, False, False, False))
-        emits[self.show_status](StatusPresentation("Инициализация карты..."))
+        emits[self.show_status](StatusPresentation("Инициализация..."))
 
     @action(emits=(tick, show_btns, show_status))
     def do_next(self, ctx: KarnaughViewContext, emits: Emits) -> None:
         emits[self.tick]()
         emits[self.show_btns](ControlsPresentation(False, False, False, False, False))
-        emits[self.show_status](StatusPresentation("Вычисление минтерма..."))
+        emits[self.show_status](StatusPresentation("Выполняется шаг..."))
 
     @action(emits=(show_data, show_btns, show_status, ret_comp))
     def do_draw(self, ctx: KarnaughViewContext, emits: Emits) -> None:
@@ -129,7 +132,7 @@ class KarnaughView(ViewAutomaton[KarnaughViewContext]):
                 cur_i=ctx.cur_i, cur_j=ctx.cur_j,
                 g_i=ctx.g_i, g_j=ctx.g_j, val=ctx.val,
                 row_codes=ctx.row_codes, col_codes=ctx.col_codes,
-                matrix=ctx.matrix, step=ctx.step,
+                matrix=ctx.matrix, step=ctx.step, ticks=ctx.ticks,
             )
         )
         if ctx.phase is Phase.RUN:
@@ -148,19 +151,27 @@ class KarnaughView(ViewAutomaton[KarnaughViewContext]):
         emits[self.show_btns](ControlsPresentation(False, False, False, False, False))
         emits[self.show_status](StatusPresentation("Сброс..."))
 
-    @action(emits=(finish, show_btns, show_status))
+    @action(emits=(finish, show_btns, show_status, close_window))
     def do_finish(self, ctx: KarnaughViewContext, emits: Emits) -> None:
         emits[self.finish]()
         emits[self.show_btns](ControlsPresentation(False, False, False, False, False))
         emits[self.show_status](StatusPresentation("Завершено."))
+        emits[self.close_window]()
 
     t_start = transition(source=idle, event=on_start_btn, actions=(do_start,), target=wait)
+    t_start_ready = transition(source=ready, event=on_start_btn, actions=(do_start,), target=wait)
+    t_start_completed = transition(source=completed, event=on_start_btn, actions=(do_start,), target=wait)
+    t_start_wait = transition(source=wait, event=on_start_btn, actions=(do_start,), target=wait)
+    t_start_reset = transition(source=reset_wait, event=on_start_btn, actions=(do_start,), target=wait)
     t_next = transition(source=ready, event=on_next_btn, actions=(do_next,), target=wait)
     t_draw_done = transition(source=wait, event=draw, guard=is_done, actions=(save_snap, do_draw), target=completed)
     t_draw_run = transition(source=wait, event=draw, otherwise=True, actions=(save_snap, do_draw), target=ready)
+    t_draw_ready = transition(source=ready, event=draw, actions=(save_snap, do_draw), target=ready)
     t_reset_1 = transition(source=ready, event=on_reset_btn, actions=(do_reset,), target=reset_wait)
     t_reset_2 = transition(source=completed, event=on_reset_btn, actions=(do_reset,), target=reset_wait)
     t_reset_draw = transition(source=reset_wait, event=draw, actions=(save_snap, do_draw), target=idle)
     t_fin_1 = transition(source=idle, event=on_finish_btn, actions=(do_finish,), target=final)
     t_fin_2 = transition(source=ready, event=on_finish_btn, actions=(do_finish,), target=final)
     t_fin_3 = transition(source=completed, event=on_finish_btn, actions=(do_finish,), target=final)
+    t_fin_4 = transition(source=wait, event=on_finish_btn, actions=(do_finish,), target=final)
+    t_fin_5 = transition(source=reset_wait, event=on_finish_btn, actions=(do_finish,), target=final)

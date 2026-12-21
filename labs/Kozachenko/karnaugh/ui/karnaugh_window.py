@@ -16,9 +16,7 @@ class KarnaughWindow(tk.Frame):
         self.canvas.pack(pady=10)
 
         self.status_label = tk.Label(
-            self,
-            text="Выберите n (1..6) и нажмите «Старт».",
-            font=("Arial", 14),
+            self, text="Выберите n (1..6) и нажмите «Старт».", font=("Arial", 14)
         )
         self.status_label.pack(pady=5)
 
@@ -30,8 +28,14 @@ class KarnaughWindow(tk.Frame):
         self.n_entry.pack(side=tk.LEFT, padx=5)
 
         self.mode_var = tk.StringVar(value="step")
-        tk.Radiobutton(self.input_frame, text="Пошаговый", variable=self.mode_var, value="step").pack(side=tk.LEFT)
-        tk.Radiobutton(self.input_frame, text="До конца", variable=self.mode_var, value="auto").pack(side=tk.LEFT)
+        self.rb_step = tk.Radiobutton(
+            self.input_frame, text="Пошаговый", variable=self.mode_var, value="step"
+        )
+        self.rb_step.pack(side=tk.LEFT)
+        self.rb_auto = tk.Radiobutton(
+            self.input_frame, text="До конца", variable=self.mode_var, value="auto"
+        )
+        self.rb_auto.pack(side=tk.LEFT)
 
         self.controls_frame = tk.Frame(self)
         self.controls_frame.pack(pady=10)
@@ -62,11 +66,9 @@ class KarnaughWindow(tk.Frame):
         cell = 50
         x0 = 80
         y0 = 60
-        # Заголовки столбцов
         for j, code in enumerate(data.col_codes):
             x = x0 + j * cell + cell // 2
             self.canvas.create_text(x, y0 - 15, text=code)
-        # Заголовки строк и ячейки
         for i in range(data.r):
             y = y0 + i * cell
             if i < len(data.row_codes):
@@ -81,6 +83,9 @@ class KarnaughWindow(tk.Frame):
     def show_btns(self, btns: ControlsPresentation):
         self.btn_start.config(state="normal" if btns.start else "disabled")
         self.n_entry.config(state="normal" if btns.inp else "disabled")
+        state = "normal" if btns.inp else "disabled"
+        self.rb_step.config(state=state)
+        self.rb_auto.config(state=state)
         self.btn_next.config(state="normal" if btns.next else "disabled")
         self.btn_reset.config(state="normal" if btns.reset else "disabled")
         self.btn_finish.config(state="normal" if btns.finish else "disabled")

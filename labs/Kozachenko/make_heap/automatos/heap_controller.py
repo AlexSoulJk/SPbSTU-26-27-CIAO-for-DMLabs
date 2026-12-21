@@ -10,6 +10,7 @@ from ..contracts import HeapInput, HeapSnapshot, Phase
 
 @dataclass
 class HeapContext(AutomatonContext):
+    original: tuple[int, ...] = ()
     values: list[int] = field(default_factory=list)
     n: int = 0
     i: int = 0
@@ -72,6 +73,7 @@ class HeapController(ControllerAutomaton[HeapContext]):
 
     @action
     def init_heap(self, ctx: HeapContext, data: HeapInput) -> None:
+        ctx.original = tuple(data.values)
         ctx.values = list(data.values)
         ctx.n = len(ctx.values)
         ctx.i = ctx.n // 2
@@ -90,7 +92,6 @@ class HeapController(ControllerAutomaton[HeapContext]):
 
     @action
     def step_down(self, ctx: HeapContext) -> None:
-        """Один шаг просеивания: найти max среди i,l,r, обменять или уменьшить i."""
         if ctx.i < 1:
             ctx.next_phase = Phase.DONE
             return
@@ -101,7 +102,7 @@ class HeapController(ControllerAutomaton[HeapContext]):
             ctx.m = ctx.l
         if ctx.r <= ctx.n and ctx.values[ctx.r - 1] > ctx.values[ctx.m - 1]:
             ctx.m = ctx.r
-        ctx.ticks += 1  # сравнение
+        ctx.ticks += 1
         if ctx.i != ctx.m:
             ctx.values[ctx.i - 1], ctx.values[ctx.m - 1] = (
                 ctx.values[ctx.m - 1],
@@ -109,7 +110,7 @@ class HeapController(ControllerAutomaton[HeapContext]):
             )
             ctx.i = ctx.m
             ctx.swapped = True
-            ctx.ticks += 1  # обмен
+            ctx.ticks += 1
         else:
             ctx.i -= 1
             ctx.swapped = False
@@ -118,6 +119,7 @@ class HeapController(ControllerAutomaton[HeapContext]):
 
     @action
     def clear_heap(self, ctx: HeapContext) -> None:
+        ctx.values = list(ctx.original)
         ctx.i = ctx.n // 2
         ctx.l = 0
         ctx.r = 0

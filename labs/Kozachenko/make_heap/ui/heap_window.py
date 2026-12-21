@@ -15,7 +15,9 @@ class HeapWindow(tk.Frame):
         self.canvas = tk.Canvas(self, width=800, height=400, bg="white")
         self.canvas.pack(pady=10)
 
-        self.status_label = tk.Label(self, text="Введите массив и нажмите «Старт».", font=("Arial", 14))
+        self.status_label = tk.Label(
+            self, text="Введите массив и нажмите «Старт».", font=("Arial", 14)
+        )
         self.status_label.pack(pady=5)
 
         self.input_frame = tk.Frame(self)
@@ -26,8 +28,14 @@ class HeapWindow(tk.Frame):
         self.arr_entry.pack(side=tk.LEFT, padx=5)
 
         self.mode_var = tk.StringVar(value="step")
-        tk.Radiobutton(self.input_frame, text="Пошаговый", variable=self.mode_var, value="step").pack(side=tk.LEFT)
-        tk.Radiobutton(self.input_frame, text="До конца", variable=self.mode_var, value="auto").pack(side=tk.LEFT)
+        self.rb_step = tk.Radiobutton(
+            self.input_frame, text="Пошаговый", variable=self.mode_var, value="step"
+        )
+        self.rb_step.pack(side=tk.LEFT)
+        self.rb_auto = tk.Radiobutton(
+            self.input_frame, text="До конца", variable=self.mode_var, value="auto"
+        )
+        self.rb_auto.pack(side=tk.LEFT)
 
         self.controls_frame = tk.Frame(self)
         self.controls_frame.pack(pady=10)
@@ -54,21 +62,9 @@ class HeapWindow(tk.Frame):
         if n == 0:
             return
         cell = 40
-        levels = (n).bit_length()
         width = self.canvas.winfo_width() or 800
         positions = {}
 
-        def draw_node(idx, x, y):
-            left = 2 * idx
-            right = 2 * idx + 1
-            for child in (left, right):
-                if child <= n:
-                    cx = x + (width // (2 ** (y // 60 + 1))) * (-1 if child == left else 1)
-                    cy = y + 60
-                    self.canvas.create_line(x, y, cx, cy)
-                    draw_node(child, cx, cy)
-
-        # Простое размещение: корень по центру, дети — со смещением
         def place(idx, x, y, dx):
             if idx > n:
                 return
@@ -89,10 +85,11 @@ class HeapWindow(tk.Frame):
                 color = "red"
             else:
                 color = "white"
-            self.canvas.create_oval(x - cell // 2, y - cell // 2, x + cell // 2, y + cell // 2,
-                                    fill=color, outline="black")
+            self.canvas.create_oval(
+                x - cell // 2, y - cell // 2, x + cell // 2, y + cell // 2,
+                fill=color, outline="black"
+            )
             self.canvas.create_text(x, y, text=str(val))
-        # Соединения
         for idx, (x, y) in positions.items():
             for child in (2 * idx, 2 * idx + 1):
                 if child in positions:
@@ -105,6 +102,9 @@ class HeapWindow(tk.Frame):
     def show_btns(self, btns: ControlsPresentation):
         self.btn_start.config(state="normal" if btns.start else "disabled")
         self.arr_entry.config(state="normal" if btns.inp else "disabled")
+        state = "normal" if btns.inp else "disabled"
+        self.rb_step.config(state=state)
+        self.rb_auto.config(state=state)
         self.btn_next.config(state="normal" if btns.next else "disabled")
         self.btn_reset.config(state="normal" if btns.reset else "disabled")
         self.btn_finish.config(state="normal" if btns.finish else "disabled")

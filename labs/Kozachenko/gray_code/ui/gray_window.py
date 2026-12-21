@@ -12,7 +12,6 @@ class GrayWindow(tk.Frame):
         super().__init__(root)
         self.pack(fill=tk.BOTH, expand=True)
 
-        # Контейнер с прокруткой для таблицы
         self.table_container = tk.Frame(self)
         self.table_container.pack(pady=10, fill=tk.BOTH, expand=True)
 
@@ -30,7 +29,9 @@ class GrayWindow(tk.Frame):
             lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")),
         )
 
-        self.status_label = tk.Label(self, text="", font=("Arial", 14))
+        self.status_label = tk.Label(
+            self, text="Выберите n (1..8) и нажмите «Старт».", font=("Arial", 14)
+        )
         self.status_label.pack(pady=5)
 
         self.input_frame = tk.Frame(self)
@@ -41,8 +42,14 @@ class GrayWindow(tk.Frame):
         self.n_entry.pack(side=tk.LEFT, padx=5)
 
         self.mode_var = tk.StringVar(value="step")
-        tk.Radiobutton(self.input_frame, text="Пошаговый", variable=self.mode_var, value="step").pack(side=tk.LEFT)
-        tk.Radiobutton(self.input_frame, text="До конца", variable=self.mode_var, value="auto").pack(side=tk.LEFT)
+        self.rb_step = tk.Radiobutton(
+            self.input_frame, text="Пошаговый", variable=self.mode_var, value="step"
+        )
+        self.rb_step.pack(side=tk.LEFT)
+        self.rb_auto = tk.Radiobutton(
+            self.input_frame, text="До конца", variable=self.mode_var, value="auto"
+        )
+        self.rb_auto.pack(side=tk.LEFT)
 
         self.controls_frame = tk.Frame(self)
         self.controls_frame.pack(pady=10)
@@ -103,6 +110,9 @@ class GrayWindow(tk.Frame):
     def show_btns(self, btns: ControlsPresentation):
         self.btn_start.config(state="normal" if btns.start else "disabled")
         self.n_entry.config(state="normal" if btns.inp else "disabled")
+        state = "normal" if btns.inp else "disabled"
+        self.rb_step.config(state=state)
+        self.rb_auto.config(state=state)
         self.btn_next.config(state="normal" if btns.next else "disabled")
         self.btn_reset.config(state="normal" if btns.reset else "disabled")
         self.btn_finish.config(state="normal" if btns.finish else "disabled")
@@ -110,8 +120,8 @@ class GrayWindow(tk.Frame):
     def show_status(self, st: StatusPresentation):
         self.status_label.config(text=st.text)
 
-    def show_error(self, error: Exception) -> None:
-        messagebox.showerror("Ошибка", str(error))
-
     def close_window(self) -> None:
         self.winfo_toplevel().destroy()
+
+    def show_error(self, error: Exception) -> None:
+        messagebox.showerror("Ошибка", str(error))

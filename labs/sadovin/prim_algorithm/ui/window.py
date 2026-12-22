@@ -83,8 +83,14 @@ class Window(ttk.Frame, BaseWindow):
         except ValueError:
             messagebox.showerror("Ошибка", "Введите в виде: индекс индекс вес", parent=self)
             return
-        if not (0 <= u < self.n and 0 <= v < self.n) or u == v or w < 0:
-            messagebox.showerror("Ошибка", "Неверные вершины или вес", parent=self)
+        if not (0 <= u < self.n and 0 <= v < self.n):
+            messagebox.showerror("Ошибка", "Индексы вершин вне диапазона", parent=self)
+            return
+        if u == v:
+            messagebox.showerror("Ошибка", "Индексы вершин должны быть различны", parent=self)
+            return
+        if not math.isfinite(w) or w < 0:
+            messagebox.showerror("Ошибка", "Вес должен быть конечным неотрицательным числом")
             return
         if self.C[u][v] != math.inf:
             messagebox.showerror("Ошибка", "Такое ребро уже есть", parent=self)

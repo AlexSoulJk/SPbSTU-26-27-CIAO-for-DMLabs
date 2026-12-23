@@ -140,6 +140,12 @@ class KnuthBendixWindow(ttk.Frame):
         super().__init__(master, padding=18)
         self.s1_var = tk.StringVar(value='cba')
         self.s2_var = tk.StringVar(value='abc')
+        self._presentation = None
+        self._automatic = False
+        self._after_id: str | None = None
+        self.delay = tk.IntVar(value=700)
+        self.on_auto_step = lambda: None
+        self.rule_count = tk.StringVar(value='Применено правил: 0')
         ttk.Label(self, text='Алгоритм Кнута-Бендикса', font=('Segoe UI', 18, 'bold')).grid(row=0, column=0, sticky='w')
         inputs = ttk.LabelFrame(self, text='Исходные данные', padding=10)
         inputs.grid(row=2, column=0, sticky='ew')
@@ -157,15 +163,91 @@ class KnuthBendixWindow(ttk.Frame):
         toolbar.grid(row=3, column=0, sticky='ew', pady=12)
         self.init_button = ttk.Button(toolbar, text='Начать')
         self.next_button = ttk.Button(toolbar, text='Следующий шаг')
+        self.auto_button = ttk.Button(toolbar, text='Автоматически', command=self.start_auto)
+        self.pause_button = ttk.Button(toolbar, text='Пауза', command=self.stop_auto)
         self.reset_button = ttk.Button(toolbar, text='Сброс')
-        for col, button in enumerate((self.init_button, self.next_button, self.reset_button)):
+        for col, button in enumerate((self.init_button, self.next_button, self.auto_button, self.pause_button, self.reset_button)):
             button.grid(row=0, column=col, padx=(0, 7))
+        ttk.Label(toolbar, text='Задержка, мс:').grid(row=1, column=0, sticky='w', pady=(9, 0))
+        ttk.Scale(toolbar, from_=200, to=1500, variable=self.delay, orient='horizontal').grid(row=1, column=1, columnspan=3, sticky='ew', pady=(9, 0))
+        ttk.Label(toolbar, textvariable=self.delay, width=5).grid(row=1, column=4, sticky='w', pady=(9, 0))
+        current = ttk.LabelFrame(self, text='Текущее состояние', padding=10)
+        current.grid(row=4, column=0, sticky='ew')
+        current.columnconfigure(0, weight=1)
+        self.s1_label = tk.StringVar(value='—')
+        self.s2_label = tk.StringVar(value='—')
+        ttk.Label(current, textvariable=self.s1_label, font=('Segoe UI', 14, 'bold')).grid(row=0, column=0, sticky='w')
+        ttk.Label(current, textvariable=self.s2_label, font=('Segoe UI', 14, 'bold')).grid(row=1, column=0, sticky='w')
+        history = ttk.LabelFrame(self, text='История применения правил', padding=8)
+        history.grid(row=5, column=0, sticky='nsew', pady=(12, 8))
+        history.columnconfigure(0, weight=1)
+        history.rowconfigure(0, weight=1)
+        self.tree = ttk.Treeview(history, columns=('rule',), show='headings')
+        self.tree.heading('rule', text='Правило')
+        self.tree.column('rule', width=280, minwidth=60, anchor='center')
+        self.tree.grid(row=0, column=0, sticky='nsew')
+        scroll = ttk.Scrollbar(history, orient='vertical', command=self.tree.yview)
+        self.tree.configure(yscrollcommand=scroll.set)
+        scroll.grid(row=0, column=1, sticky='ns')
+        self.status_label = ttk.Label(self, textvariable=self.rule_count, font=('Segoe UI', 11, 'bold'), wraplength=720)
+        self.status_label.grid(row=6, column=0, sticky='ew', pady=(9, 15))
 
     def load_example(self):
         self.s1_var.set('cba')
         self.s2_var.set('abc')
 
+    def can_step(self):
+        presentation = getattr(self, '_presentation', None)
+        if presentation is None or presentation.data is None:
+            return False
+        return presentation.data.phase != 'completed'
+
+    def start_auto(self):
+        self._automatic = True
+        self.auto_button.configure(state='disabled')
+        self.next_button.configure(state='normal')
+        self._do_auto()
+
+    def stop_auto(self):
+        self._automatic = False
+        self.auto_button.configure(state='normal')
+        if not self._automatic:
+            self.next_button.configure(state='disabled')
+        if self._after_id is not None:
+            try:
+                self.after_cancel(self._after_id)
+            except ValueError:
+                pass
+            self._after_id = None
+
+    def _do_auto(self):
+        if self._automatic and self.can_step():
+            self.on_auto_step()
+            self._after_id = self.after(self.delay.get(), self._do_auto)
+        else:
+            self.stop_auto()
+
     def read_start_input(self):
         from controller import StartInput, RewriteRule
         rules = tuple(RewriteRule(lhs.strip(), rhs.strip()) for lhs, rhs in (r.split('->') for r in self.rules_var.get().split(',')))
         return StartInput(self.s1_var.get(), self.s2_var.get(), rules)
+
+    def set_error(self, error):
+        self.status.set(str(error.message))
+        self.status_label.configure(foreground='#a32323')
+        for widget in (self.init_button, self.next_button, self.auto_button, self.pause_button, self.reset_button):
+            widget.configure(state='disabled')
+
+    def show_error(self, error) -> None:
+        self.set_error(error)
+        self.status_label.configure(foreground='#a32323')
+
+    def render(self, presentation) -> None:
+        self._presentation = presentation
+        self.s1_label.set(f's1: {presentation.s1}')
+        self.s2_label.set(f's2: {presentation.s2}')
+        self.rule_count.set(f'Применено правил: {len(presentation.trace)}')
+        for item in self.tree.get_children():
+            self.tree.delete(item)
+        for step in presentation.trace:
+            self.tree.insert('', 'end', values=(step,))

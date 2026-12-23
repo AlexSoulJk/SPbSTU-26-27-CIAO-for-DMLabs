@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from ciao import AutomatonContext, ViewAutomaton, Emits, State, action, guard, provided_command, required_command, transition
 from controller import Phase, Snapshot, StartInput
 
+
 @dataclass(frozen=True)
 class Presentation:
     data: Snapshot = None
@@ -22,9 +23,11 @@ class Presentation:
     def can_reset(self):
         return self.data.phase in (Phase.RUNNING, Phase.COMPLETED)
 
+
 @dataclass
 class ViewContext(AutomatonContext):
     data: Snapshot = None
+
 
 class EuclidView(ViewAutomaton[ViewContext]):
     idle = State(initial=True)
@@ -33,40 +36,31 @@ class EuclidView(ViewAutomaton[ViewContext]):
     completed = State()
 
     @provided_command(external=True)
-    def init_clicked(self, request: StartInput) -> None:
-        ...
+    def init_clicked(self, request: StartInput) -> None: ...
 
     @provided_command(external=True)
-    def next_clicked(self) -> None:
-        ...
+    def next_clicked(self) -> None: ...
 
     @provided_command(external=True)
-    def reset_clicked(self) -> None:
-        ...
+    def reset_clicked(self) -> None: ...
 
     @provided_command
-    def draw(self, snapshot: Snapshot) -> None:
-        ...
+    def draw(self, snapshot: Snapshot) -> None: ...
 
     @required_command
-    def start(self, request: StartInput) -> None:
-        ...
+    def start(self, request: StartInput) -> None: ...
 
     @required_command
-    def request_step(self) -> None:
-        ...
+    def request_step(self) -> None: ...
 
     @required_command
-    def reset(self) -> None:
-        ...
+    def reset(self) -> None: ...
 
     @required_command
-    def draw_completed(self) -> None:
-        ...
+    def draw_completed(self) -> None: ...
 
     @required_command(external=True)
-    def render(self, presentation: Presentation) -> None:
-        ...
+    def render(self, presentation: Presentation) -> None: ...
 
     @action(emits=(render, start))
     def forward_start(self, ctx: ViewContext, request: StartInput, emits: Emits) -> None:
@@ -106,6 +100,7 @@ class EuclidView(ViewAutomaton[ViewContext]):
         ctx.data = snapshot
         emits[self.render](Presentation(snapshot, busy=True))
         emits[self.draw_completed]()
+
     on_start = transition(source=idle, event=init_clicked, actions=(forward_start,), target=pending)
     on_next = transition(source=ready, event=next_clicked, actions=(forward_next,), target=pending)
     on_reset_ready = transition(source=ready, event=reset_clicked, actions=(forward_reset,), target=pending)
@@ -122,6 +117,7 @@ class EuclidView(ViewAutomaton[ViewContext]):
     ignore_ready_init = transition(source=ready, event=init_clicked, target=ready)
     ignore_completed_init = transition(source=completed, event=init_clicked, target=completed)
     ignore_completed_next = transition(source=completed, event=next_clicked, target=completed)
+
 
 class EuclidWindow(ttk.Frame):
 
@@ -206,8 +202,18 @@ class EuclidWindow(ttk.Frame):
         for widget in (self.init_button, self.next_button, self.auto_button, self.pause_button, self.reset_button):
             widget.configure(state='disabled')
 
+    def show_error(self, error) -> None:
+        message = f'{error.title}: {error.message}'
+        self.status.set(message)
+        self.status_label.configure(foreground='#a32323')
+        for widget in (self.init_button, self.next_button, self.auto_button, self.pause_button, self.reset_button):
+            widget.configure(state='disabled')
+
     def render(self, presentation) -> None:
-        snapshot = presentation.data
+        self._presentation = presentation
+        snapshot = getattr(presentation, 'data', None)
+        if snapshot is None:
+            return
         self.a_var.set(str(snapshot.a))
         self.b_var.set(str(snapshot.b))
         self.values.set(f'a={snapshot.a}  b={snapshot.b}')
@@ -245,7 +251,12 @@ class EuclidWindow(ttk.Frame):
         self.auto_button.configure(state='normal')
         if not self._automatic:
             self.next_button.configure(state='disabled')
-        self.after_cancel(self._after_id)
+        if self._after_id is not None:
+            try:
+                self.after_cancel(self._after_id)
+            except ValueError:
+                pass
+            self._after_id = None
 
     def _do_auto(self):
         if self._automatic and self.can_step():
@@ -255,4 +266,7 @@ class EuclidWindow(ttk.Frame):
             self.stop_auto()
 
     def can_step(self):
-        return getattr(self, '_presentation', None) is not None and self._presentation.data.phase != 'completed'
+        presentation = getattr(self, '_presentation', None)
+        if presentation is None or presentation.data is None:
+            return False
+        return presentation.data.phase != 'completed'

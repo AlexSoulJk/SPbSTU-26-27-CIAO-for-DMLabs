@@ -2,7 +2,7 @@ import sys
 from dataclasses import dataclass
 from ciao import FactoryPayloadSource, AutomatonObject, Connection, Program, Runtime
 from ciao.visualization.tkinter_connection import TkConnection
-from controller import KnuthBendixController, Context
+from controller import KnuthBendixController, Context, StartInput
 from view import KnuthBendixView, ViewContext, KnuthBendixWindow
 
 @dataclass(frozen=True)
@@ -18,7 +18,7 @@ def build_program() -> Lab:
     return Lab(program, controller, view)
 
 def headless_run(s1: str, s2: str, rules_str: str) -> None:
-    from controller import StartInput, RewriteRule, Phase
+    from controller import RewriteRule, Phase
     if not rules_str.strip():
         rules = ()
     else:

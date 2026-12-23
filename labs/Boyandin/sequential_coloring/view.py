@@ -116,13 +116,13 @@ class SequentialColoringView(ViewAutomaton[ViewContext]):
     on_next_repeat = transition(source=pending, event=next_clicked, target=pending)
     on_reset_repeat = transition(source=pending, event=reset_clicked, target=pending)
 
-class SequentialColoringWindow:
+class SequentialColoringWindow(ttk.Frame):
 
-    def __init__(self, root: tk.Tk):
-        self.root = root
-        self.stop_loop = False
-        frame = tk.LabelFrame(root, text='Вершины и рёбра')
-        frame.grid(row=0, column=0, sticky='nsew', padx=5, pady=5)
+    def __init__(self, master: tk.Misc):
+        super().__init__(master, padding=10)
+        self.master = master
+        frame = ttk.LabelFrame(self, text='Вершины и рёбра', padding=5)
+        frame.grid(row=0, column=0, sticky='nsew')
         self.tree = ttk.Treeview(frame, columns=('vertex', 'color'), show='headings')
         self.tree.heading('vertex', text='Вершина')
         self.tree.heading('color', text='Цвет')
@@ -138,24 +138,46 @@ class SequentialColoringWindow:
         self.colors_var = tk.StringVar(value='3')
         self.colors_entry = tk.Entry(input_frame, textvariable=self.colors_var, width=6)
         self.colors_entry.grid(row=0, column=3, sticky='ew', padx=(0, 5))
-        style = ttk.Style()
-        style.configure('Color.TTreeview')
-        btn_frame = tk.Frame(root)
-        btn_frame.grid(row=1, column=0, pady=5)
-        self.start_button = tk.Button(btn_frame, text='Старт', width=12, command=self.on_start)
+        self.status = tk.StringVar()
+        self.status_label = ttk.Label(self, textvariable=self.status, font=('Segoe UI', 11, 'bold'), wraplength=720)
+        self.status_label.grid(row=2, column=0, sticky='ew', pady=(9, 15))
+        btn_frame = tk.Frame(self)
+        btn_frame.grid(row=3, column=0, pady=5)
+        self.start_button = tk.Button(btn_frame, text='Старт', width=12)
         self.start_button.pack(side=tk.LEFT, padx=3)
-        self.next_button = tk.Button(btn_frame, text='Шаг', width=12, command=self.on_next)
+        self.next_button = tk.Button(btn_frame, text='Шаг', width=12)
         self.next_button.pack(side=tk.LEFT, padx=3)
-        self.reset_button = tk.Button(btn_frame, text='Сброс', width=12, command=self.on_reset)
+        self.auto_button = tk.Button(btn_frame, text='Автоматически', command=self.start_auto)
+        self.auto_button.pack(side=tk.LEFT, padx=3)
+        self.pause_button = tk.Button(btn_frame, text='Пауза', command=self.stop_auto)
+        self.pause_button.pack(side=tk.LEFT, padx=3)
+        self.reset_button = tk.Button(btn_frame, text='Сброс', width=12)
         self.reset_button.pack(side=tk.LEFT, padx=3)
-        root.grid_rowconfigure(0, weight=1)
-        root.grid_columnconfigure(0, weight=1)
+        self._presentation = None
+        self._automatic = False
+        self._after_id: str | None = None
+        self.delay = tk.IntVar(value=700)
+        self.on_auto_step = lambda: None
+        self.columnconfigure(0, weight=1)
+        self.rowconfigure(0, weight=1)
 
     def set_enabled(self, enabled: bool):
-        for button in (self.start_button, self.next_button, self.reset_button):
-            button.config(state='normal' if enabled else 'disabled')
+        self.start_button.config(state='normal' if enabled else 'disabled')
+        self.next_button.config(state='normal' if enabled else 'disabled')
+        self.reset_button.config(state='normal')
+
+    def set_error(self, error):
+        self.status.set(str(error.message))
+        self.status_label.configure(foreground='#a32323')
+        for widget in (self.start_button, self.next_button, self.auto_button, self.pause_button, self.reset_button):
+            widget.config(state='disabled')
+
+    def show_error(self, error) -> None:
+        self.set_error(error)
+        self.status_label.configure(foreground='#a32323')
 
     def render(self, presentation):
+        self._presentation = presentation
         edges = list(presentation.edges)
         colors = list(presentation.colors)
         vertices = []
@@ -173,11 +195,33 @@ class SequentialColoringWindow:
         from controller import StartInput
         return StartInput(self.graph_var.get(), int(self.colors_var.get()))
 
-    def on_start(self):
-        self.root.after(0, lambda: self.root.event_generate('<<Start>>'))
+    def can_step(self):
+        presentation = getattr(self, '_presentation', None)
+        if presentation is None:
+            return False
+        return presentation.phase != 'completed'
 
-    def on_next(self):
-        self.root.after(0, lambda: self.root.event_generate('<<Next>>'))
+    def start_auto(self):
+        self._automatic = True
+        self.auto_button.configure(state='disabled')
+        self.next_button.configure(state='normal')
+        self._after_id = self.after(300, self._do_auto)
 
-    def on_reset(self):
-        self.root.after(0, lambda: self.root.event_generate('<<Reset>>'))
+    def stop_auto(self):
+        self._automatic = False
+        self.auto_button.configure(state='normal')
+        if not self._automatic:
+            self.next_button.configure(state='disabled')
+        if self._after_id is not None:
+            try:
+                self.after_cancel(self._after_id)
+            except ValueError:
+                pass
+            self._after_id = None
+
+    def _do_auto(self):
+        if self._automatic and self.can_step():
+            self.on_auto_step()
+            self._after_id = self.after(self.delay.get(), self._do_auto)
+        else:
+            self.stop_auto()

@@ -21,6 +21,7 @@ from ..contracts import (
     ControlsPresentation,
     DataPresentation,
     EuclidSnapshot,
+    EuclidStepRecord,
     SnapshotPhase,
     StartInput,
     StatusPresentation,
@@ -35,6 +36,7 @@ class ViewContext(AutomatonContext):
     gcd: int | None = None
     mode: CalculationMode = CalculationMode.STEP_BY_STEP
     tick_count: int = 0
+    history: tuple[EuclidStepRecord, ...] = ()
     phase: SnapshotPhase = SnapshotPhase.IDLE
 
 
@@ -110,6 +112,7 @@ class EuclidView(ViewAutomaton[ViewContext]):
         ctx.remainder = None
         ctx.gcd = None
         ctx.tick_count = 0
+        ctx.history = ()
         ctx.phase = SnapshotPhase.IDLE
 
     @action
@@ -119,6 +122,7 @@ class EuclidView(ViewAutomaton[ViewContext]):
         ctx.remainder = snapshot.remainder
         ctx.gcd = snapshot.gcd
         ctx.tick_count = snapshot.tick_count
+        ctx.history = snapshot.history
         ctx.phase = snapshot.phase
 
     @staticmethod
@@ -129,6 +133,7 @@ class EuclidView(ViewAutomaton[ViewContext]):
             remainder=ctx.remainder,
             gcd=ctx.gcd,
             tick_count=ctx.tick_count,
+            history=ctx.history,
         )
 
     @staticmethod

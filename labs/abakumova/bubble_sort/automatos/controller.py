@@ -16,7 +16,13 @@ from ciao import (
     transition,
 )
 
-from ..contracts import BubbleSnapshot, CalculationMode, SnapshotPhase, StartInput
+from ..contracts import (
+    BubbleSnapshot,
+    BubbleStepRecord,
+    CalculationMode,
+    SnapshotPhase,
+    StartInput,
+)
 
 
 @dataclass
@@ -32,6 +38,7 @@ class BubbleContext(AutomatonContext):
     tick_count: int = 0
     compare_pair: tuple[int, int] | None = None
     sorted_from: int = 0
+    history: list[BubbleStepRecord] = field(default_factory=list)
     pending_phase: SnapshotPhase = SnapshotPhase.IDLE
 
 
@@ -106,17 +113,20 @@ class BubbleController(ControllerAutomaton[BubbleContext]):
         ctx.tick_count = 0
         ctx.compare_pair = None
         ctx.sorted_from = 0 if len(ctx.values) <= 1 else len(ctx.values)
+        ctx.history = []
         ctx.pending_phase = SnapshotPhase.IDLE
 
     @action(text="сравнение и обмен соседних элементов")
     def compare_and_swap(self, ctx: BubbleContext) -> None:
         n = len(ctx.values)
         j = ctx.j
+        left_val = ctx.values[j]
+        right_val = ctx.values[j + 1]
         ctx.compare_pair = (j, j + 1)
         ctx.tick_count += 1
 
-        if ctx.values[j] > ctx.values[j + 1]:
-            ctx.values[j], ctx.values[j + 1] = ctx.values[j + 1], ctx.values[j]
+        if left_val > right_val:
+            ctx.values[j], ctx.values[j + 1] = right_val, left_val
             ctx.swapped_in_pass = True
             ctx.swapped_last = True
             ctx.swaps_count += 1
@@ -128,6 +138,7 @@ class BubbleController(ControllerAutomaton[BubbleContext]):
             ctx.sorted_from = n - 1 - ctx.i
             if not ctx.swapped_in_pass or ctx.i + 1 >= n - 1:
                 ctx.sorted_from = 0
+                ctx.compare_pair = None
                 ctx.pending_phase = SnapshotPhase.COMPLETED
             else:
                 ctx.i += 1
@@ -136,6 +147,19 @@ class BubbleController(ControllerAutomaton[BubbleContext]):
                 ctx.pending_phase = SnapshotPhase.RUNNING
         else:
             ctx.pending_phase = SnapshotPhase.RUNNING
+
+        ctx.history.append(
+            BubbleStepRecord(
+                step_num=ctx.tick_count,
+                left_idx=j,
+                right_idx=j + 1,
+                left_val=left_val,
+                right_val=right_val,
+                swapped=ctx.swapped_last,
+                values_after=tuple(ctx.values),
+                sorted_from=ctx.sorted_from,
+            )
+        )
 
     @action
     def mark_completed(self, ctx: BubbleContext) -> None:
@@ -152,6 +176,7 @@ class BubbleController(ControllerAutomaton[BubbleContext]):
         ctx.tick_count = 0
         ctx.compare_pair = None
         ctx.sorted_from = len(ctx.values)
+        ctx.history = []
         ctx.pending_phase = SnapshotPhase.IDLE
 
     @action(emit=draw)
@@ -164,6 +189,7 @@ class BubbleController(ControllerAutomaton[BubbleContext]):
                 swapped_last=ctx.swapped_last,
                 swaps_count=ctx.swaps_count,
                 tick_count=ctx.tick_count,
+                history=tuple(ctx.history),
                 phase=ctx.pending_phase,
             )
         )

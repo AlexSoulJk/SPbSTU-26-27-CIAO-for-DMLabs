@@ -24,6 +24,18 @@ class StartInput:
 
 
 @dataclass(frozen=True, slots=True)
+class BubbleStepRecord:
+    step_num: int
+    left_idx: int
+    right_idx: int
+    left_val: int
+    right_val: int
+    swapped: bool
+    values_after: tuple[int, ...]
+    sorted_from: int
+
+
+@dataclass(frozen=True, slots=True)
 class BubbleSnapshot:
     values: tuple[int, ...]
     compare_pair: tuple[int, int] | None
@@ -31,6 +43,7 @@ class BubbleSnapshot:
     swapped_last: bool
     swaps_count: int
     tick_count: int
+    history: tuple[BubbleStepRecord, ...]
     phase: SnapshotPhase
 
 
@@ -42,6 +55,7 @@ class DataPresentation:
     swapped_last: bool
     swaps_count: int
     tick_count: int
+    history: tuple[BubbleStepRecord, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +75,7 @@ class StatusPresentation:
 
 __all__ = [
     "BubbleSnapshot",
+    "BubbleStepRecord",
     "CalculationMode",
     "ControlsPresentation",
     "DataPresentation",

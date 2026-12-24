@@ -25,12 +25,22 @@ class StartInput:
 
 
 @dataclass(frozen=True, slots=True)
+class EuclidStepRecord:
+    step_num: int
+    dividend: int
+    divisor: int
+    quotient: int
+    remainder: int
+
+
+@dataclass(frozen=True, slots=True)
 class EuclidSnapshot:
     a: int
     b: int
     remainder: int | None
     gcd: int | None
     tick_count: int
+    history: tuple[EuclidStepRecord, ...]
     phase: SnapshotPhase
 
 
@@ -41,6 +51,7 @@ class DataPresentation:
     remainder: int | None
     gcd: int | None
     tick_count: int
+    history: tuple[EuclidStepRecord, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +74,7 @@ __all__ = [
     "ControlsPresentation",
     "DataPresentation",
     "EuclidSnapshot",
+    "EuclidStepRecord",
     "SnapshotPhase",
     "StartInput",
     "StatusPresentation",

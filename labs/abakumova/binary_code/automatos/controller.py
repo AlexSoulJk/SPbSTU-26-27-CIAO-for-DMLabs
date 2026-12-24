@@ -16,7 +16,13 @@ from ciao import (
     transition,
 )
 
-from ..contracts import BinarySnapshot, CalculationMode, SnapshotPhase, StartInput
+from ..contracts import (
+    BinarySnapshot,
+    BinaryStepRecord,
+    CalculationMode,
+    SnapshotPhase,
+    StartInput,
+)
 
 
 @dataclass
@@ -27,6 +33,7 @@ class BinaryContext(AutomatonContext):
     bits: list[int] = field(default_factory=list)
     mode: CalculationMode = CalculationMode.STEP_BY_STEP
     tick_count: int = 0
+    history: list[BinaryStepRecord] = field(default_factory=list)
     pending_phase: SnapshotPhase = SnapshotPhase.IDLE
 
 
@@ -86,9 +93,11 @@ class BinaryController(ControllerAutomaton[BinaryContext]):
         ctx.current = num
         ctx.mode = request.mode
         ctx.tick_count = 0
+        ctx.history = []
         if num == 0:
             ctx.last_bit = 0
             ctx.bits = [0]
+            ctx.history.append(BinaryStepRecord(1, 0, 0, 0))
             ctx.pending_phase = SnapshotPhase.COMPLETED
         else:
             ctx.last_bit = None
@@ -97,11 +106,21 @@ class BinaryController(ControllerAutomaton[BinaryContext]):
 
     @action(text="bit = current % 2; current //= 2")
     def extract_bit(self, ctx: BinaryContext) -> None:
-        bit = ctx.current % 2
+        dividend = ctx.current
+        q = dividend // 2
+        bit = dividend % 2
         ctx.last_bit = bit
         ctx.bits.insert(0, bit)
-        ctx.current //= 2
+        ctx.current = q
         ctx.tick_count += 1
+        ctx.history.append(
+            BinaryStepRecord(
+                step_num=ctx.tick_count,
+                dividend=dividend,
+                quotient=q,
+                bit=bit,
+            )
+        )
         if ctx.current == 0:
             ctx.pending_phase = SnapshotPhase.COMPLETED
         else:
@@ -113,6 +132,7 @@ class BinaryController(ControllerAutomaton[BinaryContext]):
         ctx.last_bit = None
         ctx.bits = []
         ctx.tick_count = 0
+        ctx.history = []
         ctx.pending_phase = SnapshotPhase.IDLE
 
     @action(emit=draw)
@@ -124,6 +144,7 @@ class BinaryController(ControllerAutomaton[BinaryContext]):
                 last_bit=ctx.last_bit,
                 bits=tuple(ctx.bits),
                 tick_count=ctx.tick_count,
+                history=tuple(ctx.history),
                 phase=ctx.pending_phase,
             )
         )

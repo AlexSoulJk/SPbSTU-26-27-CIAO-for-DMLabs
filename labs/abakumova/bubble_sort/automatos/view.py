@@ -18,6 +18,7 @@ from ciao import (
 
 from ..contracts import (
     BubbleSnapshot,
+    BubbleStepRecord,
     CalculationMode,
     ControlsPresentation,
     DataPresentation,
@@ -36,6 +37,7 @@ class ViewContext(AutomatonContext):
     swapped_last: bool = False
     swaps_count: int = 0
     tick_count: int = 0
+    history: tuple[BubbleStepRecord, ...] = ()
     phase: SnapshotPhase = SnapshotPhase.IDLE
 
 
@@ -108,6 +110,7 @@ class BubbleView(ViewAutomaton[ViewContext]):
         ctx.swapped_last = False
         ctx.swaps_count = 0
         ctx.tick_count = 0
+        ctx.history = ()
         ctx.phase = SnapshotPhase.IDLE
 
     @action
@@ -118,6 +121,7 @@ class BubbleView(ViewAutomaton[ViewContext]):
         ctx.swapped_last = snapshot.swapped_last
         ctx.swaps_count = snapshot.swaps_count
         ctx.tick_count = snapshot.tick_count
+        ctx.history = snapshot.history
         ctx.phase = snapshot.phase
 
     @staticmethod
@@ -129,6 +133,7 @@ class BubbleView(ViewAutomaton[ViewContext]):
             swapped_last=ctx.swapped_last,
             swaps_count=ctx.swaps_count,
             tick_count=ctx.tick_count,
+            history=ctx.history,
         )
 
     @staticmethod
@@ -177,7 +182,7 @@ class BubbleView(ViewAutomaton[ViewContext]):
             status = f"Готово! Всего шагов: {ctx.tick_count}, обменов: {ctx.swaps_count}"
         else:
             controls = self._idle_controls()
-            status = "Введите массив чисел и выберите режим"
+            status = "Введите массив целых чисел и выберите режим"
         emits[self.render_controls](controls)
         emits[self.render_status](StatusPresentation(status))
         emits[self.draw_completed]()

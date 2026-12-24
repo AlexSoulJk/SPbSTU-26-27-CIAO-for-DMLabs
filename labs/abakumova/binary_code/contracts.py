@@ -24,12 +24,21 @@ class StartInput:
 
 
 @dataclass(frozen=True, slots=True)
+class BinaryStepRecord:
+    step_num: int
+    dividend: int
+    quotient: int
+    bit: int
+
+
+@dataclass(frozen=True, slots=True)
 class BinarySnapshot:
     original: int
     current: int
     last_bit: int | None
     bits: tuple[int, ...]
     tick_count: int
+    history: tuple[BinaryStepRecord, ...]
     phase: SnapshotPhase
 
 
@@ -40,6 +49,7 @@ class DataPresentation:
     last_bit: int | None
     bits: tuple[int, ...]
     tick_count: int
+    history: tuple[BinaryStepRecord, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +69,7 @@ class StatusPresentation:
 
 __all__ = [
     "BinarySnapshot",
+    "BinaryStepRecord",
     "CalculationMode",
     "ControlsPresentation",
     "DataPresentation",

@@ -18,6 +18,7 @@ from ciao import (
 
 from ..contracts import (
     BinarySnapshot,
+    BinaryStepRecord,
     CalculationMode,
     ControlsPresentation,
     DataPresentation,
@@ -35,6 +36,7 @@ class ViewContext(AutomatonContext):
     bits: tuple[int, ...] = ()
     mode: CalculationMode = CalculationMode.STEP_BY_STEP
     tick_count: int = 0
+    history: tuple[BinaryStepRecord, ...] = ()
     phase: SnapshotPhase = SnapshotPhase.IDLE
 
 
@@ -107,6 +109,7 @@ class BinaryView(ViewAutomaton[ViewContext]):
         ctx.last_bit = None
         ctx.bits = ()
         ctx.tick_count = 0
+        ctx.history = ()
         ctx.phase = SnapshotPhase.IDLE
 
     @action
@@ -116,6 +119,7 @@ class BinaryView(ViewAutomaton[ViewContext]):
         ctx.last_bit = snapshot.last_bit
         ctx.bits = snapshot.bits
         ctx.tick_count = snapshot.tick_count
+        ctx.history = snapshot.history
         ctx.phase = snapshot.phase
 
     @staticmethod
@@ -126,6 +130,7 @@ class BinaryView(ViewAutomaton[ViewContext]):
             last_bit=ctx.last_bit,
             bits=ctx.bits,
             tick_count=ctx.tick_count,
+            history=ctx.history,
         )
 
     @staticmethod

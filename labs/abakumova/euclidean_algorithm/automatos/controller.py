@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from ciao import (
     AutomatonContext,
@@ -16,7 +16,13 @@ from ciao import (
     transition,
 )
 
-from ..contracts import CalculationMode, EuclidSnapshot, SnapshotPhase, StartInput
+from ..contracts import (
+    CalculationMode,
+    EuclidSnapshot,
+    EuclidStepRecord,
+    SnapshotPhase,
+    StartInput,
+)
 
 
 @dataclass
@@ -29,6 +35,7 @@ class EuclidContext(AutomatonContext):
     gcd: int | None = None
     mode: CalculationMode = CalculationMode.STEP_BY_STEP
     tick_count: int = 0
+    history: list[EuclidStepRecord] = field(default_factory=list)
     pending_phase: SnapshotPhase = SnapshotPhase.IDLE
 
 
@@ -96,6 +103,7 @@ class EuclidController(ControllerAutomaton[EuclidContext]):
         ctx.mode = request.mode
         ctx.remainder = None
         ctx.tick_count = 0
+        ctx.history = []
         if a == 0 or b == 0:
             ctx.gcd = max(a, b)
             ctx.pending_phase = SnapshotPhase.COMPLETED
@@ -103,13 +111,25 @@ class EuclidController(ControllerAutomaton[EuclidContext]):
             ctx.gcd = None
             ctx.pending_phase = SnapshotPhase.IDLE
 
-    @action(text="r = a % b; a = b; b = r")
+    @action(text="q = a // b; r = a % b; a = b; b = r")
     def divide_step(self, ctx: EuclidContext) -> None:
-        r = ctx.a % ctx.b
-        ctx.remainder = r
-        ctx.a = ctx.b
-        ctx.b = r
+        dividend = ctx.a
+        divisor = ctx.b
+        q = dividend // divisor
+        r = dividend % divisor
         ctx.tick_count += 1
+        ctx.history.append(
+            EuclidStepRecord(
+                step_num=ctx.tick_count,
+                dividend=dividend,
+                divisor=divisor,
+                quotient=q,
+                remainder=r,
+            )
+        )
+        ctx.remainder = r
+        ctx.a = divisor
+        ctx.b = r
         if ctx.b == 0:
             ctx.gcd = ctx.a
             ctx.pending_phase = SnapshotPhase.COMPLETED
@@ -123,6 +143,7 @@ class EuclidController(ControllerAutomaton[EuclidContext]):
         ctx.remainder = None
         ctx.gcd = None
         ctx.tick_count = 0
+        ctx.history = []
         ctx.pending_phase = SnapshotPhase.IDLE
 
     @action(emit=draw)
@@ -134,6 +155,7 @@ class EuclidController(ControllerAutomaton[EuclidContext]):
                 remainder=ctx.remainder,
                 gcd=ctx.gcd,
                 tick_count=ctx.tick_count,
+                history=tuple(ctx.history),
                 phase=ctx.pending_phase,
             )
         )

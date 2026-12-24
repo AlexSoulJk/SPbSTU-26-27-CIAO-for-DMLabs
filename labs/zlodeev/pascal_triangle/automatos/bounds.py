@@ -4,6 +4,7 @@ from ciao import (AutomatonContext, ControllerAutomaton, State, action, guard,
                   provided_command, required_command, transition, Emit)
 from ..contracts import StartInput, PascalPhase
 
+
 @dataclass
 class BoundsContext(AutomatonContext):
     m: int = 0
@@ -11,6 +12,7 @@ class BoundsContext(AutomatonContext):
     k: int = 0
     R: int | None = None
     phase: PascalPhase = PascalPhase.IDLE
+
 
 class Bounds(ControllerAutomaton[BoundsContext]):
     start_state = State(initial=True)
@@ -30,6 +32,8 @@ class Bounds(ControllerAutomaton[BoundsContext]):
     def ret_rows(self, R: int) -> None: ...
     @provided_command
     def ret_result(self) -> None: ...
+    @provided_command
+    def reset(self) -> None: ...
 
     @required_command
     def tick_self(self) -> None: ...
@@ -108,6 +112,12 @@ class Bounds(ControllerAutomaton[BoundsContext]):
         ctx.phase = PascalPhase.COMPLETED
         emit(ctx.m, ctx.n, ctx.R)
 
+    @action(text="сброс модели")
+    def clear(self, ctx: BoundsContext) -> None:
+        ctx.m = ctx.n = ctx.k = 0
+        ctx.R = None
+        ctx.phase = PascalPhase.IDLE
+
     on_start = transition(source=start_state, event=start, actions=(init,), target=check_m)
     on_check_m_yes = transition(source=check_m, event=tick, guard=is_m_or_n1, actions=(return_m,), target=wait_result)
     on_check_m_no = transition(source=check_m, event=tick, otherwise=True, actions=(to_check0,), target=check_0)
@@ -119,3 +129,11 @@ class Bounds(ControllerAutomaton[BoundsContext]):
     on_sym_no = transition(source=sym, event=tick, otherwise=True, actions=(choose_k_else,), target=wait_rows)
     on_rows_done = transition(source=wait_rows, event=ret_rows, actions=(receive_rows_result,), target=wait_result)
     on_result_ack = transition(source=wait_result, event=ret_result, target=finish)
+
+    on_reset_check_m = transition(source=check_m, event=reset, actions=(clear,), target=start_state)
+    on_reset_check_0 = transition(source=check_0, event=reset, actions=(clear,), target=start_state)
+    on_reset_check_1 = transition(source=check_1, event=reset, actions=(clear,), target=start_state)
+    on_reset_sym = transition(source=sym, event=reset, actions=(clear,), target=start_state)
+    on_reset_wait_rows = transition(source=wait_rows, event=reset, actions=(clear,), target=start_state)
+    on_reset_wait_result = transition(source=wait_result, event=reset, actions=(clear,), target=start_state)
+    on_reset_finish = transition(source=finish, event=reset, actions=(clear,), target=start_state)

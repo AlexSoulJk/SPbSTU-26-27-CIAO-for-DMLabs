@@ -3,9 +3,7 @@ from dataclasses import dataclass
 from ciao import (AutomatonContext, ViewAutomaton, State, action,
                   provided_command, required_command, transition, Emits)
 from ..contracts import (ControlsPresentation, DataPresentation,
-                         StatusPresentation, TreeSnapshot)
-
-WAITING_CONTROLS = ControlsPresentation(False, False, True, True, False, False)
+                         StatusPresentation, TreeSnapshot, WAITING_CONTROLS)
 
 
 @dataclass
@@ -24,6 +22,9 @@ class View(ViewAutomaton[ViewContext]):
 
     @provided_command(external=True)
     def frame_presented(self) -> None: ...
+
+    @provided_command
+    def reset(self) -> None: ...
 
     @required_command
     def ret_comp(self) -> None: ...
@@ -55,6 +56,13 @@ class View(ViewAutomaton[ViewContext]):
         emits[self.render_status](StatusPresentation(status))
         emits[self.ret_comp]()
 
+    @action(text="очистка кадра")
+    def clear(self, ctx: ViewContext) -> None:
+        ctx.tree = None
+        ctx.prev = None
+        ctx.p = None
+
     on_draw = transition(source=wait, event=draw, actions=(show_tree,), target=drawing)
     on_presented = transition(source=drawing, event=frame_presented,
                               actions=(highlight_and_ack,), target=wait)
+    on_reset = transition(source=drawing, event=reset, actions=(clear,), target=wait)

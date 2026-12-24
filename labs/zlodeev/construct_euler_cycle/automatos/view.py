@@ -2,9 +2,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from ciao import (AutomatonContext, ViewAutomaton, State, action,
                   provided_command, required_command, transition, Emits)
-from ..contracts import ControlsPresentation, DataPresentation, StatusPresentation
-
-WAITING_CONTROLS = ControlsPresentation(False, False, True, True, False, False)
+from ..contracts import (DataPresentation, StatusPresentation, ControlsPresentation, WAITING_CONTROLS)
 
 
 @dataclass
@@ -24,6 +22,9 @@ class View(ViewAutomaton[ViewContext]):
     @provided_command(external=True)
     def frame_presented(self) -> None: ...
 
+    @provided_command
+    def reset(self) -> None: ...
+
     @required_command
     def ret_comp(self) -> None: ...
     @required_command(external=True)
@@ -37,7 +38,7 @@ class View(ViewAutomaton[ViewContext]):
     def show_vertex(self, ctx: ViewContext, v: int, z: int, Z: tuple[int, ...],
                     emits: Emits) -> None:
         ctx.v, ctx.z, ctx.Z = v, z, Z
-        emits[self.render_data](DataPresentation(highlight=v, cycle=(), message=""))
+        emits[self.render_data](DataPresentation(highlight=v, cycle=Z, message=""))
         emits[self.render_controls](WAITING_CONTROLS)
 
     @action(emits=(render_data, render_status, ret_comp), text="show_cycle(z, Z)")
@@ -48,6 +49,13 @@ class View(ViewAutomaton[ViewContext]):
             f"Выдана вершина {ctx.v}; цикл: {' '.join(map(str, ctx.Z))}"))
         emits[self.ret_comp]()
 
+    @action(text="очистка кадра")
+    def clear(self, ctx: ViewContext) -> None:
+        ctx.v = 0
+        ctx.z = 0
+        ctx.Z = ()
+
     on_draw = transition(source=wait, event=draw, actions=(show_vertex,), target=s_cyc)
     on_presented = transition(source=s_cyc, event=frame_presented,
                               actions=(show_cycle,), target=wait)
+    on_reset = transition(source=s_cyc, event=reset, actions=(clear,), target=wait)

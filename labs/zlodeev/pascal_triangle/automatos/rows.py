@@ -4,6 +4,7 @@ from ciao import (AutomatonContext, ControllerAutomaton, State, action, guard,
                   provided_command, required_command, transition, Emit)
 from ..contracts import PascalPhase
 
+
 @dataclass
 class RowsContext(AutomatonContext):
     m: int = 0
@@ -14,6 +15,7 @@ class RowsContext(AutomatonContext):
     v: int = 0
     A: list[int] = field(default_factory=list)
     phase: PascalPhase = PascalPhase.IDLE
+
 
 class Rows(ControllerAutomaton[RowsContext]):
     idle = State(initial=True)
@@ -29,6 +31,8 @@ class Rows(ControllerAutomaton[RowsContext]):
     def tick(self) -> None: ...
     @provided_command
     def ret_row(self) -> None: ...
+    @provided_command
+    def reset(self) -> None: ...
 
     @required_command
     def tick_self(self) -> None: ...
@@ -102,6 +106,12 @@ class Rows(ControllerAutomaton[RowsContext]):
         ctx.phase = PascalPhase.COMPLETED
         emit(ctx.A[ctx.k])
 
+    @action(text="сброс модели")
+    def clear(self, ctx: RowsContext) -> None:
+        ctx.m = ctx.k = ctx.i = ctx.j = ctx.u = ctx.v = 0
+        ctx.A = []
+        ctx.phase = PascalPhase.IDLE
+
     on_build = transition(source=idle, event=build_rows, actions=(init_array,), target=init)
     on_init_step = transition(source=init, event=tick, guard=has_i, actions=(fill_one,), target=init)
     on_init_done = transition(source=init, event=tick, otherwise=True, actions=(send_base,), target=wait_base)
@@ -111,3 +121,9 @@ class Rows(ControllerAutomaton[RowsContext]):
     on_col_step = transition(source=col, event=tick, guard=has_col, actions=(compute_cell,), target=wait_step)
     on_col_done = transition(source=col, event=tick, otherwise=True, actions=(next_row,), target=row)
     on_step_ack = transition(source=wait_step, event=ret_row, actions=(next_col,), target=col)
+
+    on_reset_init = transition(source=init, event=reset, actions=(clear,), target=idle)
+    on_reset_wait_base = transition(source=wait_base, event=reset, actions=(clear,), target=idle)
+    on_reset_row = transition(source=row, event=reset, actions=(clear,), target=idle)
+    on_reset_col = transition(source=col, event=reset, actions=(clear,), target=idle)
+    on_reset_wait_step = transition(source=wait_step, event=reset, actions=(clear,), target=idle)

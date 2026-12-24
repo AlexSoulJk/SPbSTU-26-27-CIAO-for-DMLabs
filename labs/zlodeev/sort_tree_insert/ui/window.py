@@ -1,26 +1,12 @@
 from __future__ import annotations
 import tkinter as tk
-from dataclasses import dataclass
 from tkinter import messagebox, ttk
 from ciao.visualization import BaseWindow, UIErrorInfo
 from ..contracts import (ControlsPresentation, DataPresentation, StartInput,
                          StatusPresentation, TreeSnapshot)
 
 _DX, _DY, _R = 70, 80, 20
-
-
-@dataclass(frozen=True, slots=True)
-class _InitialWindowConfig:
-    data: DataPresentation
-    controls: ControlsPresentation
-    status: StatusPresentation
-
-
-_INITIAL_WINDOW_CONFIG = _InitialWindowConfig(
-    data=DataPresentation(tree=None, highlight=None, message=""),
-    controls=ControlsPresentation(True, True, False, False, False, False),
-    status=StatusPresentation("Введите ключи исходного дерева и ключ a"),
-)
+_INITIAL_STATUS = "Введите ключи исходного дерева и ключ a"
 
 
 def _layout(tree: TreeSnapshot) -> dict[int, tuple[int, int]]:
@@ -47,7 +33,8 @@ class Window(ttk.Frame, BaseWindow):
         self._build_input_section()
         self._build_presentation_section()
         self._build_action_section()
-        self._apply_initial_config(_INITIAL_WINDOW_CONFIG)
+        self.render_controls(ControlsPresentation(True, True, False, False, False, False))
+        self.render_status(StatusPresentation(_INITIAL_STATUS))
 
     def _build_input_section(self) -> None:
         frame = ttk.Frame(self)
@@ -65,19 +52,19 @@ class Window(ttk.Frame, BaseWindow):
         self._canvas.grid(row=1, column=0, pady=(8, 4), sticky="ew")
         self._status = ttk.Label(self)
         self._status.grid(row=2, column=0, pady=4)
+        self._ticks = ttk.Label(self, anchor="w", text="Вычислительных тактов: 0")
+        self._ticks.grid(row=3, column=0, sticky="w")
 
     def _build_action_section(self) -> None:
         controls = ttk.Frame(self)
-        controls.grid(row=3, column=0, pady=(4, 0))
+        controls.grid(row=4, column=0, pady=(4, 0))
         self.start_button = ttk.Button(controls, text="Начать")
         self.next_button = ttk.Button(controls, text="Следующий кадр")
-        self.start_button.grid(row=0, column=0, padx=4)
-        self.next_button.grid(row=0, column=1, padx=4)
-
-    def _apply_initial_config(self, config: _InitialWindowConfig) -> None:
-        self.render_data(config.data)
-        self.render_controls(config.controls)
-        self.render_status(config.status)
+        self.reset_button = ttk.Button(controls, text="Сброс")
+        self.finish_button = ttk.Button(controls, text="К результату")
+        for col, btn in enumerate((self.start_button, self.next_button,
+                                   self.reset_button, self.finish_button)):
+            btn.grid(row=0, column=col, padx=4)
 
     def read_start_input(self) -> StartInput:
         try:
@@ -88,6 +75,13 @@ class Window(ttk.Frame, BaseWindow):
         if len(keys) != len(set(keys)):
             raise ValueError("Ключи дерева должны быть различны")
         return StartInput(keys=keys, a=a)
+
+    def reset_view(self) -> None:
+        self._canvas.delete("all")
+        self.render_status(StatusPresentation(_INITIAL_STATUS))
+
+    def render_ticks(self, count: int) -> None:
+        self._ticks.configure(text=f"Вычислительных тактов: {count}")
 
     def render_data(self, presentation: DataPresentation) -> None:
         self._canvas.delete("all")
@@ -125,6 +119,8 @@ class Window(ttk.Frame, BaseWindow):
     def render_controls(self, presentation: ControlsPresentation) -> None:
         self._set_button(self.start_button, presentation.show_start, presentation.input_enabled)
         self._set_button(self.next_button, presentation.show_next, presentation.next_enabled)
+        self._set_button(self.reset_button, presentation.show_reset, True)
+        self._set_button(self.finish_button, presentation.show_finish, True)
         state = "normal" if presentation.input_enabled else "disabled"
         for child in self.winfo_children():
             if isinstance(child, ttk.Frame):

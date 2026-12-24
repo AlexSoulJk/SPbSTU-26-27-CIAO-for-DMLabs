@@ -2,6 +2,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
+
 class PascalPhase(str, Enum):
     IDLE = "idle"
     CHECKING = "checking"
@@ -9,10 +10,12 @@ class PascalPhase(str, Enum):
     RUNNING = "running"
     COMPLETED = "completed"
 
+
 @dataclass(frozen=True, slots=True)
 class StartInput:
     m: int
     n: int
+
 
 @dataclass(frozen=True, slots=True)
 class PascalSnapshot:
@@ -27,6 +30,7 @@ class PascalSnapshot:
     v: int | None
     R: int | None
 
+
 @dataclass(frozen=True, slots=True)
 class DataPresentation:
     phase: PascalPhase
@@ -40,6 +44,8 @@ class DataPresentation:
     v: int | None
     R: int | None
     message: str
+    rows: tuple[tuple[int, ...], ...] = ()
+
 
 @dataclass(frozen=True, slots=True)
 class ControlsPresentation:
@@ -50,15 +56,16 @@ class ControlsPresentation:
     show_reset: bool
     show_finish: bool
 
+
 @dataclass(frozen=True, slots=True)
 class StatusPresentation:
     text: str
 
-__all__ = [
-    "PascalPhase",
-    "StartInput",
-    "PascalSnapshot",
-    "ControlsPresentation",
-    "DataPresentation",
-    "StatusPresentation",
-]
+
+INITIAL_CONTROLS = ControlsPresentation(True, True, False, False, False, False)
+WAITING_CONTROLS = ControlsPresentation(False, False, True, True, True, True)
+DONE_CONTROLS = ControlsPresentation(True, True, False, False, True, False)
+
+__all__ = ["PascalPhase", "StartInput", "PascalSnapshot", "DataPresentation",
+           "ControlsPresentation", "StatusPresentation",
+           "INITIAL_CONTROLS", "WAITING_CONTROLS", "DONE_CONTROLS"]

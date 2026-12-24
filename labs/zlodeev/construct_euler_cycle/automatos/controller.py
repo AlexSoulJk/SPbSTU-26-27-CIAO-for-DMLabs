@@ -142,3 +142,6 @@ class Controller(ControllerAutomaton[ControllerContext]):
         ctx.s = ctx.z = ctx.v = ctx.u = ctx.r = 0
 
     on_reset = transition(source=finish, event=reset, actions=(clear,), target=start_state)
+    on_reset_loop = transition(source=loop, event=reset, actions=(clear,), target=start_state)
+    on_reset_test = transition(source=test, event=reset, actions=(clear,), target=start_state)
+    on_reset_wait = transition(source=wait, event=reset, actions=(clear,), target=start_state)

@@ -6,13 +6,15 @@ from pathlib import Path
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from ciao import FactoryPayloadSource, Runtime
+from ciao import Runtime
+from ciao.visualization.tkinter_connection import TkConnection
 from labs.zlodeev.sort_tree_insert import Controller, View, StartInput, build_sample
-from labs.zlodeev.sort_tree_insert.contracts import ControlsPresentation
+from labs.zlodeev.sort_tree_insert.contracts import (
+    DONE_CONTROLS, INITIAL_CONTROLS)
 from labs.zlodeev.sort_tree_insert.ui import Window
 
 DEFAULT_DELAY_MS = 200
-DONE_CONTROLS = ControlsPresentation(False, False, False, False, False, False)
+CTRL_NAMES = ("c",)
 
 
 def main() -> None:
@@ -24,18 +26,10 @@ def main() -> None:
     window = Window(root)
     window.grid(row=0, column=0, sticky="nsew")
 
-    runtime_bind = None
-    from ciao.visualization.tkinter_connection import TkConnection
     connection = TkConnection(root, runtime, window)
-    connection.bind_event(
-        window.start_button,
-        (sample.controller, Controller.start),
-        payload_source=FactoryPayloadSource(StartInput, window.read_start_input),
-    )
     connection.bind_command((sample.view, View.render_data), window.render_data)
     connection.bind_command((sample.view, View.render_controls), window.render_controls)
     connection.bind_command((sample.view, View.render_status), window.render_status)
-    runtime_bind = connection
 
     pace = tk.Frame(root)
     pace.grid(row=1, column=0, sticky="ew", padx=12, pady=(0, 12))
@@ -46,32 +40,87 @@ def main() -> None:
     tk.Scale(pace, from_=50, to=1500, orient="horizontal", variable=delay,
              length=220).grid(row=0, column=2)
 
-    def can_step() -> bool:
-        return (runtime.snapshot(sample.controller).state is not Controller.finish
-                and runtime.snapshot(sample.view).state is not View.wait)
+    baseline = [0]
+
+    timer = [None]
+
+    def schedule() -> None:
+        if timer[0] is not None:
+            root.after_cancel(timer[0])
+        timer[0] = root.after(delay.get(), tick_frame)
+
+    def refresh_ticks() -> None:
+        n = sum(1 for e in runtime.trace[baseline[0]:]
+                if e.operation == "tick" and e.object_name in CTRL_NAMES)
+        window.render_ticks(n)
+
+    def finished() -> bool:
+        return runtime.snapshot(sample.controller).state is Controller.finish
+
+    def do_start() -> None:
+        try:
+            request = window.read_start_input()
+        except ValueError as exc:
+            window.show_error(type("E", (), {"title": "Ввод", "message": str(exc)})())
+            return
+        if finished():
+            runtime.send(sample.controller, Controller.reset)
+            runtime.send(sample.view, View.reset)
+            runtime.run()
+        baseline[0] = len(runtime.trace)
+        runtime.send(sample.controller, Controller.start, request)
+        runtime.run()
+        refresh_ticks()
+        if auto.get():
+            schedule()
 
     def step() -> None:
-        if can_step():
+        if finished():
+            return
+        if runtime.snapshot(sample.view).state is not View.wait:
             runtime.send(sample.view, View.frame_presented)
             runtime.run()
-        if runtime.snapshot(sample.controller).state is Controller.finish:
+        refresh_ticks()
+        if finished():
             window.render_controls(DONE_CONTROLS)
 
+    def fast_forward() -> None:
+        while not finished():
+            if runtime.snapshot(sample.view).state is View.wait:
+                break
+            runtime.send(sample.view, View.frame_presented)
+            runtime.run()
+        refresh_ticks()
+        if finished():
+            window.render_controls(DONE_CONTROLS)
+
+    def do_reset() -> None:
+        if runtime.snapshot(sample.controller).state is not Controller.start_state:
+            runtime.send(sample.controller, Controller.reset)
+        if runtime.snapshot(sample.view).state is not View.wait:
+            runtime.send(sample.view, View.reset)
+        runtime.run()
+        baseline[0] = len(runtime.trace)
+        window.reset_view()
+        window.render_ticks(0)
+        window.render_controls(INITIAL_CONTROLS)
+
     def tick_frame() -> None:
-        if not auto.get():
-            return
-        if runtime.snapshot(sample.controller).state is Controller.finish:
+        if not auto.get() or finished():
             return
         step()
-        root.after(delay.get(), tick_frame)
+        schedule()
 
     def on_auto_toggle(*_):
         if auto.get():
-            root.after(delay.get(), tick_frame)
+            schedule()
 
+    window.start_button.configure(command=do_start)
     window.next_button.configure(command=step)
+    window.reset_button.configure(command=do_reset)
+    window.finish_button.configure(command=fast_forward)
     auto.trace_add("write", on_auto_toggle)
-    root.after(DEFAULT_DELAY_MS, tick_frame)
+    schedule()
 
     root.mainloop()
 

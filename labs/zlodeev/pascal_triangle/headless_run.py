@@ -36,9 +36,6 @@ def main() -> None:
             ticks[getattr(event, "object_name", "?")] += 1
     print("Такты по автоматам:", dict(ticks), "сумма:", sum(ticks.values()))
 
-    if result.trace:
-        print("Первое событие трассы (для сверки имён полей):")
-        print(result.trace[0])
 
 if __name__ == "__main__":
     main()

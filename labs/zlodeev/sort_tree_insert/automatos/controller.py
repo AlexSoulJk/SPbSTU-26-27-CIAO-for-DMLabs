@@ -66,6 +66,8 @@ class Controller(ControllerAutomaton[ControllerContext]):
     def tick(self) -> None: ...
     @provided_command
     def ret_comp(self) -> None: ...
+    @provided_command
+    def reset(self) -> None: ...
 
     @required_command
     def tick_self(self) -> None: ...
@@ -134,6 +136,12 @@ class Controller(ControllerAutomaton[ControllerContext]):
     def resume(self, ctx: ControllerContext, emit: Emit) -> None:
         emit()
 
+    @action(text="сброс модели")
+    def clear(self, ctx: ControllerContext) -> None:
+        ctx.T = None
+        ctx.p = None
+        ctx.a = 0
+
     on_start_empty = transition(source=start_state, event=start, guard=is_empty,
                                 actions=(make_root,), target=wait_final)
     on_start_else = transition(source=start_state, event=start, otherwise=True,
@@ -152,3 +160,8 @@ class Controller(ControllerAutomaton[ControllerContext]):
 
     on_wait_ack = transition(source=wait, event=ret_comp, actions=(resume,), target=while_state)
     on_final_ack = transition(source=wait_final, event=ret_comp, target=finish)
+
+    on_reset_while = transition(source=while_state, event=reset, actions=(clear,), target=start_state)
+    on_reset_wait = transition(source=wait, event=reset, actions=(clear,), target=start_state)
+    on_reset_wait_final = transition(source=wait_final, event=reset, actions=(clear,), target=start_state)
+    on_reset_finish = transition(source=finish, event=reset, actions=(clear,), target=start_state)

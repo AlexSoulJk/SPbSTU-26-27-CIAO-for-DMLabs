@@ -1,26 +1,17 @@
 from __future__ import annotations
 import math
 import tkinter as tk
+from collections import Counter
 from dataclasses import dataclass
 from tkinter import messagebox, ttk
 from ciao.visualization import BaseWindow, UIErrorInfo
 from ..contracts import (ControlsPresentation, DataPresentation, Edge,
-                         StartInput, StatusPresentation)
+                         StartInput, StatusPresentation, validate_graph)
 
 _R = 18
 _INITIAL_EDGES = "1-2 1-5 3-5 2-3 3-4 1-3 4-5 5-6 1-6"
+_INITIAL_STATUS = "Введите p, v0 и рёбра; граф должен быть эйлеровым"
 
-
-@dataclass(frozen=True, slots=True)
-class _InitialWindowConfig:
-    controls: ControlsPresentation
-    status: StatusPresentation
-
-
-_INITIAL_WINDOW_CONFIG = _InitialWindowConfig(
-    controls=ControlsPresentation(True, True, False, False, False, False),
-    status=StatusPresentation("Введите p, v0 и рёбра; степени вершин должны быть чётными"),
-)
 
 def _select_all(widget) -> None:
     if isinstance(widget, tk.Text):
@@ -29,11 +20,13 @@ def _select_all(widget) -> None:
         widget.select_range(0, "end")
         widget.icursor("end")
 
+
 def _bind_paste_menu(widget) -> None:
     menu = tk.Menu(widget, tearoff=0)
     menu.add_command(label="Вставить", command=lambda: widget.event_generate("<<Paste>>"))
     menu.add_command(label="Выделить всё", command=lambda: _select_all(widget))
     widget.bind("<Button-3>", lambda event: menu.tk_popup(event.x_root, event.y_root))
+
 
 class Window(ttk.Frame, BaseWindow):
     def __init__(self, master: tk.Misc) -> None:
@@ -45,8 +38,8 @@ class Window(ttk.Frame, BaseWindow):
         self._build_input_section()
         self._build_presentation_section()
         self._build_action_section()
-        self.render_controls(_INITIAL_WINDOW_CONFIG.controls)
-        self.render_status(_INITIAL_WINDOW_CONFIG.status)
+        self.render_controls(ControlsPresentation(True, True, False, False, False, False))
+        self.render_status(StatusPresentation(_INITIAL_STATUS))
 
     def _build_input_section(self) -> None:
         frame = ttk.Frame(self)
@@ -72,16 +65,21 @@ class Window(ttk.Frame, BaseWindow):
         self._canvas.grid(row=1, column=0, pady=(8, 4))
         self._cycle = ttk.Label(self, anchor="w")
         self._cycle.grid(row=2, column=0, sticky="w")
+        self._ticks = ttk.Label(self, anchor="w", text="Вычислительных тактов: 0")
+        self._ticks.grid(row=3, column=0, sticky="w")
         self._status = ttk.Label(self)
-        self._status.grid(row=3, column=0, pady=4)
+        self._status.grid(row=4, column=0, pady=4)
 
     def _build_action_section(self) -> None:
         controls = ttk.Frame(self)
-        controls.grid(row=4, column=0, pady=(4, 0))
+        controls.grid(row=5, column=0, pady=(4, 0))
         self.start_button = ttk.Button(controls, text="Начать")
         self.next_button = ttk.Button(controls, text="Следующий кадр")
-        self.start_button.grid(row=0, column=0, padx=4)
-        self.next_button.grid(row=0, column=1, padx=4)
+        self.reset_button = ttk.Button(controls, text="Сброс")
+        self.finish_button = ttk.Button(controls, text="К результату")
+        for col, btn in enumerate((self.start_button, self.next_button,
+                                   self.reset_button, self.finish_button)):
+            btn.grid(row=0, column=col, padx=4)
 
     def set_graph(self, p: int, edges: tuple[Edge, ...]) -> None:
         self._p, self._edges = p, edges
@@ -91,6 +89,17 @@ class Window(ttk.Frame, BaseWindow):
             angle = -math.pi / 2 + 2 * math.pi * (i - 1) / max(p, 1)
             self._pos[i] = (cx + radius * math.cos(angle), cy + radius * math.sin(angle))
         self._redraw(None, ())
+
+    def reset_view(self) -> None:
+        self._p = 0
+        self._edges = ()
+        self._pos = {}
+        self._canvas.delete("all")
+        self._cycle.configure(text="Цикл: —")
+        self.render_status(StatusPresentation(_INITIAL_STATUS))
+
+    def render_ticks(self, count: int) -> None:
+        self._ticks.configure(text=f"Вычислительных тактов: {count}")
 
     def read_start_input(self) -> StartInput:
         try:
@@ -103,16 +112,9 @@ class Window(ttk.Frame, BaseWindow):
             )
         except ValueError as exc:
             raise ValueError(f"Некорректный ввод: {exc}") from exc
-        if any(len(e) != 2 or not (1 <= e[0] <= p and 1 <= e[1] <= p) for e in edges):
-            raise ValueError("Ребро вне диапазона вершин 1..p")
-        if any(e[0] == e[1] for e in edges):
-            raise ValueError("Петли не допускаются")
-        deg = [0] * (p + 1)
-        for x, y in edges:
-            deg[x] += 1
-            deg[y] += 1
-        if any(d % 2 for d in deg[1:]):
-            raise ValueError("Есть вершина нечётной степени: граф не эйлеров")
+        if any(len(e) != 2 for e in edges):
+            raise ValueError("Ребро задаётся парой вершин через дефис, например 1-2")
+        validate_graph(p, v0, edges)
         return StartInput(p=p, v0=v0, edges=edges)
 
     def render_data(self, presentation: DataPresentation) -> None:
@@ -124,7 +126,31 @@ class Window(ttk.Frame, BaseWindow):
             if x in self._pos and y in self._pos:
                 x0, y0 = self._pos[x]
                 x1, y1 = self._pos[y]
-                self._canvas.create_line(x0, y0, x1, y1, fill="gray")
+                self._canvas.create_line(x0, y0, x1, y1, fill="lightgray")
+        pairs = list(zip(cycle, cycle[1:]))
+        totals = Counter(frozenset(pr) for pr in pairs)
+        occ: dict[frozenset, int] = {}
+        for idx, (a, b) in enumerate(pairs, 1):
+            if a not in self._pos or b not in self._pos:
+                continue
+            key = frozenset((a, b))
+            k = occ.get(key, 0)
+            occ[key] = k + 1
+            offset = (k - (totals[key] - 1) / 2) * 10
+            x0, y0 = self._pos[a]
+            x1, y1 = self._pos[b]
+            dx, dy = x1 - x0, y1 - y0
+            length = math.hypot(dx, dy) or 1.0
+            nx, ny = -dy / length, dx / length
+            ox, oy = nx * offset, ny * offset
+            t0, t1 = _R / length, 1 - _R / length
+            sx, sy = x0 + dx * t0 + ox, y0 + dy * t0 + oy
+            ex, ey = x0 + dx * t1 + ox, y0 + dy * t1 + oy
+            self._canvas.create_line(sx, sy, ex, ey, fill="#1f6fb2", width=2,
+                                     arrow=tk.LAST, arrowshape=(10, 12, 4))
+            self._canvas.create_text((sx + ex) / 2 + nx * 12, (sy + ey) / 2 + ny * 12,
+                                     text=str(idx), fill="#1f6fb2",
+                                     font=("TkDefaultFont", 8, "bold"))
         for key, (x, y) in self._pos.items():
             fill = "orange" if key == highlight else "white"
             self._canvas.create_oval(x - _R, y - _R, x + _R, y + _R,
@@ -136,6 +162,8 @@ class Window(ttk.Frame, BaseWindow):
     def render_controls(self, presentation: ControlsPresentation) -> None:
         self._set_button(self.start_button, presentation.show_start, presentation.input_enabled)
         self._set_button(self.next_button, presentation.show_next, presentation.next_enabled)
+        self._set_button(self.reset_button, presentation.show_reset, True)
+        self._set_button(self.finish_button, presentation.show_finish, True)
         state = "normal" if presentation.input_enabled else "disabled"
         for child in self.winfo_children():
             if isinstance(child, ttk.Frame):

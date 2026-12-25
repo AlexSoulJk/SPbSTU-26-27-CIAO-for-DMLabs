@@ -23,6 +23,7 @@ class ControllerContext(AutomatonContext):
     d: int = 0
     i: int = 0
     last_bit: int = 0
+    compute_steps: int = 0
 
 class TupleIndexController(ControllerAutomaton[ControllerContext]):
 
@@ -52,11 +53,12 @@ class TupleIndexController(ControllerAutomaton[ControllerContext]):
 
     @action
     def initialize(self, ctx: ControllerContext, payload: StartPayload) -> None:
-        ctx.x = [1 if int(v) else 0 for v in payload.values]
+        ctx.x = list(payload.values)
         ctx.n = len(ctx.x)
         ctx.d = 0
         ctx.i = 0
         ctx.last_bit = 0
+        ctx.compute_steps = 0
 
     @action(text="d := 2 * d + x[i]; i++")
     def horner_step(self, ctx: ControllerContext) -> None:
@@ -64,6 +66,7 @@ class TupleIndexController(ControllerAutomaton[ControllerContext]):
         ctx.d = 2 * ctx.d + bit
         ctx.last_bit = bit
         ctx.i += 1
+        ctx.compute_steps += 1
 
     @action(emit=draw)
     def emit_draw(self, ctx: ControllerContext, emit: Emit) -> None:
@@ -73,12 +76,19 @@ class TupleIndexController(ControllerAutomaton[ControllerContext]):
                 d=ctx.d,
                 index=ctx.i,
                 current_bit=ctx.last_bit,
+                compute_steps=ctx.compute_steps,
             )
         )
 
     @action(emit=done)
     def emit_done(self, ctx: ControllerContext, emit: Emit) -> None:
-        emit(StatusCommand(text=f"Готово! Номер кортежа d = {ctx.d}", finished=True))
+        emit(
+            StatusCommand(
+                text=f"Готово! Номер кортежа d = {ctx.d}",
+                finished=True,
+                compute_steps=ctx.compute_steps,
+            )
+        )
 
     on_start = transition(
         source=start_state,
@@ -107,6 +117,12 @@ class TupleIndexController(ControllerAutomaton[ControllerContext]):
     )
     on_restart_from_loop = transition(
         source=loop,
+        event=start,
+        actions=(initialize,),
+        target=loop,
+    )
+    on_restart_from_wait = transition(
+        source=wait,
         event=start,
         actions=(initialize,),
         target=loop,

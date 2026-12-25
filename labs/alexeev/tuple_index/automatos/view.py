@@ -21,6 +21,7 @@ class ViewContext(AutomatonContext):
     d: int = 0
     index: int = 0
     current_bit: int = 0
+    compute_steps: int = 0
 
 class TupleIndexView(ViewAutomaton[ViewContext]):
 
@@ -74,6 +75,7 @@ class TupleIndexView(ViewAutomaton[ViewContext]):
         ctx.d = payload.d
         ctx.index = payload.index
         ctx.current_bit = payload.current_bit
+        ctx.compute_steps = payload.compute_steps
 
     @action(emit=show_result)
     def emit_result(self, ctx: ViewContext, emit: Emit) -> None:
@@ -83,6 +85,7 @@ class TupleIndexView(ViewAutomaton[ViewContext]):
                 d=ctx.d,
                 index=ctx.index,
                 current_bit=ctx.current_bit,
+                compute_steps=ctx.compute_steps,
             )
         )
 

@@ -15,6 +15,7 @@ class StepPayload:
     j: int
     action: str
     value: int | None
+    compute_steps: int = 0
 
 @dataclass(frozen=True, slots=True)
 class ShowStepCommand:
@@ -24,6 +25,7 @@ class ShowStepCommand:
     j: int
     action: str
     value: int | None
+    compute_steps: int = 0
 
 @dataclass(frozen=True, slots=True)
 class ApplyCommand:
@@ -33,6 +35,7 @@ class ApplyCommand:
 class StatusCommand:
     text: str
     finished: bool = False
+    compute_steps: int = 0
 
 __all__ = [
     "ApplyCommand",

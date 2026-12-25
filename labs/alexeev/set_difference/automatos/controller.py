@@ -25,6 +25,7 @@ class ControllerContext(AutomatonContext):
     last_action: str = ""
     last_value: int | None = None
     result: list[int] = field(default_factory=list)
+    compute_steps: int = 0
 
 class SetDifferenceController(ControllerAutomaton[ControllerContext]):
 
@@ -76,6 +77,7 @@ class SetDifferenceController(ControllerAutomaton[ControllerContext]):
         ctx.last_action = ""
         ctx.last_value = None
         ctx.result = []
+        ctx.compute_steps = 0
 
     @action(emit=apply)
     def step_emit_a(self, ctx: ControllerContext, emit: Emit) -> None:
@@ -84,6 +86,7 @@ class SetDifferenceController(ControllerAutomaton[ControllerContext]):
         ctx.last_value = val
         ctx.result.append(val)
         ctx.i += 1
+        ctx.compute_steps += 1
         emit(ApplyCommand(value=val))
 
     @action
@@ -92,12 +95,14 @@ class SetDifferenceController(ControllerAutomaton[ControllerContext]):
         ctx.last_value = ctx.a[ctx.i]
         ctx.i += 1
         ctx.j += 1
+        ctx.compute_steps += 1
 
     @action
     def step_advance_b(self, ctx: ControllerContext) -> None:
         ctx.last_action = "advance_b"
         ctx.last_value = ctx.b[ctx.j]
         ctx.j += 1
+        ctx.compute_steps += 1
 
     @action(emit=apply)
     def step_tail_a(self, ctx: ControllerContext, emit: Emit) -> None:
@@ -106,6 +111,7 @@ class SetDifferenceController(ControllerAutomaton[ControllerContext]):
         ctx.last_value = val
         ctx.result.append(val)
         ctx.i += 1
+        ctx.compute_steps += 1
         emit(ApplyCommand(value=val))
 
     @action(emit=draw_step)
@@ -118,13 +124,20 @@ class SetDifferenceController(ControllerAutomaton[ControllerContext]):
                 j=ctx.j,
                 action=ctx.last_action,
                 value=ctx.last_value,
+                compute_steps=ctx.compute_steps,
             )
         )
 
     @action(emit=done)
     def emit_done(self, ctx: ControllerContext, emit: Emit) -> None:
         diff_str = ", ".join(map(str, ctx.result)) if ctx.result else "∅"
-        emit(StatusCommand(text=f"Готово! A \\ B = [{diff_str}]", finished=True))
+        emit(
+            StatusCommand(
+                text=f"Готово! A \\ B = [{diff_str}]",
+                finished=True,
+                compute_steps=ctx.compute_steps,
+            )
+        )
 
     on_start_idle = transition(source=idle, event=start, actions=(initialize,), target=running)
     on_start_running = transition(source=running, event=start, actions=(initialize,), target=running)

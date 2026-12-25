@@ -23,6 +23,7 @@ class ViewContext(AutomatonContext):
     j: int = 0
     action_name: str = ""
     value: int | None = None
+    compute_steps: int = 0
 
 class SetDifferenceView(ViewAutomaton[ViewContext]):
 
@@ -78,6 +79,7 @@ class SetDifferenceView(ViewAutomaton[ViewContext]):
         ctx.j = payload.j
         ctx.action_name = payload.action
         ctx.value = payload.value
+        ctx.compute_steps = payload.compute_steps
 
     @action(emit=show_step_cmd)
     def emit_show_step(self, ctx: ViewContext, emit: Emit) -> None:
@@ -89,6 +91,7 @@ class SetDifferenceView(ViewAutomaton[ViewContext]):
                 j=ctx.j,
                 action=ctx.action_name,
                 value=ctx.value,
+                compute_steps=ctx.compute_steps,
             )
         )
 

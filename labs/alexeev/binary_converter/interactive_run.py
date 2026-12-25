@@ -44,6 +44,16 @@ def main() -> None:
     window.grid(row=0, column=0, sticky="nsew")
 
     _bind_window(root, runtime, sample, window)
+
+    def trigger_step() -> None:
+        window.step_btn.state(["!disabled"])
+        try:
+            window.step_btn.invoke()
+        finally:
+            if window._is_running and not window._auto_running:
+                window.step_btn.state(["disabled"])
+
+    window.set_step_callback(trigger_step)
     root.mainloop()
 
 if __name__ == "__main__":

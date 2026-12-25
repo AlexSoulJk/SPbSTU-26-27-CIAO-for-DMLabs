@@ -21,6 +21,7 @@ class ControllerContext(AutomatonContext):
     n: int = 0
     bits: list[int] = field(default_factory=list)
     idx: int = 0
+    compute_steps: int = 0
 
 class BinaryController(ControllerAutomaton[ControllerContext]):
 
@@ -53,21 +54,29 @@ class BinaryController(ControllerAutomaton[ControllerContext]):
         ctx.n = max(0, int(payload.n))
         ctx.bits = []
         ctx.idx = 0
+        ctx.compute_steps = 0
 
     @action(text="bits[idx] := N mod 2; N := N div 2; idx++")
     def calc_step(self, ctx: ControllerContext) -> None:
         ctx.bits.append(ctx.n % 2)
         ctx.n //= 2
         ctx.idx += 1
+        ctx.compute_steps += 1
 
     @action(emit=draw)
     def emit_draw(self, ctx: ControllerContext, emit: Emit) -> None:
-        emit(DrawPayload(n=ctx.n, bits=tuple(ctx.bits)))
+        emit(DrawPayload(n=ctx.n, bits=tuple(ctx.bits), compute_steps=ctx.compute_steps))
 
     @action(emit=done)
     def emit_done(self, ctx: ControllerContext, emit: Emit) -> None:
         binary_str = "".join(str(b) for b in reversed(ctx.bits)) or "0"
-        emit(StatusCommand(text=f"Готово! Двоичный код: {binary_str}", finished=True))
+        emit(
+            StatusCommand(
+                text=f"Готово! Двоичный код: {binary_str}",
+                finished=True,
+                compute_steps=ctx.compute_steps,
+            )
+        )
 
     on_start = transition(
         source=start_state,
@@ -96,6 +105,12 @@ class BinaryController(ControllerAutomaton[ControllerContext]):
     )
     on_restart_from_check = transition(
         source=check,
+        event=start,
+        actions=(initialize,),
+        target=check,
+    )
+    on_restart_from_wait = transition(
+        source=wait,
         event=start,
         actions=(initialize,),
         target=check,

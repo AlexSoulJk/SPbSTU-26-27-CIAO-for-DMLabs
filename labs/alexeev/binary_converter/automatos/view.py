@@ -25,6 +25,7 @@ from ..contracts import (
 class ViewContext(AutomatonContext):
     n: int = 0
     bits: tuple[int, ...] = field(default_factory=tuple)
+    compute_steps: int = 0
 
 class BinaryView(ViewAutomaton[ViewContext]):
 
@@ -80,10 +81,11 @@ class BinaryView(ViewAutomaton[ViewContext]):
     def save_payload(self, ctx: ViewContext, payload: DrawPayload) -> None:
         ctx.n = payload.n
         ctx.bits = payload.bits
+        ctx.compute_steps = payload.compute_steps
 
     @action(emit=show_digit)
     def emit_digit(self, ctx: ViewContext, emit: Emit) -> None:
-        emit(ShowDigitCommand(n=ctx.n))
+        emit(ShowDigitCommand(n=ctx.n, compute_steps=ctx.compute_steps))
 
     @action(emit=show_result)
     def emit_result(self, ctx: ViewContext, emit: Emit) -> None:

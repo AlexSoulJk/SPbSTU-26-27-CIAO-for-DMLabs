@@ -12,6 +12,7 @@ class DrawPayload:
     d: int
     index: int
     current_bit: int
+    compute_steps: int = 0
 
 @dataclass(frozen=True, slots=True)
 class ShowResultCommand:
@@ -19,11 +20,13 @@ class ShowResultCommand:
     d: int
     index: int
     current_bit: int
+    compute_steps: int = 0
 
 @dataclass(frozen=True, slots=True)
 class StatusCommand:
     text: str
     finished: bool = False
+    compute_steps: int = 0
 
 __all__ = [
     "DrawPayload",

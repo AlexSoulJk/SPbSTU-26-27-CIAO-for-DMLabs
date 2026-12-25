@@ -6,13 +6,11 @@ from ciao import AutomatonObject, Connection, Program
 
 from .automatos import BinaryController, BinaryView, ControllerContext, ViewContext
 
-
 @dataclass(frozen=True)
 class BinarySample:
     program: Program
     ctrl: AutomatonObject
     view: AutomatonObject
-
 
 def build_program() -> BinarySample:
     ctrl = AutomatonObject("ctrl", BinaryController, ControllerContext())
@@ -30,6 +28,5 @@ def build_program() -> BinarySample:
         ),
     )
     return BinarySample(program=program, ctrl=ctrl, view=view)
-
 
 __all__ = ["BinarySample", "build_program"]

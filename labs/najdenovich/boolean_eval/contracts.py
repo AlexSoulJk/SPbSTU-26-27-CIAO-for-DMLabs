@@ -94,6 +94,13 @@ def parse_tree(text: str) -> Node:
 
 
 def validate_tree(tree: Node, xs: List[int]) -> None:
+    for i in xs:
+        if i not in (0, 1):
+            raise ValueError(
+                f"Некорректное значение x[]: {i!r}. "
+                "Ожидались 0 или 1"
+            )
+    
     def collect(n: Optional[Node], acc: set) -> None:
         if n is None:
             return

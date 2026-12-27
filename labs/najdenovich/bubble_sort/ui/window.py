@@ -16,16 +16,20 @@ from ..contracts import (
 
 
 def parse_array(text: str) -> StartInput:
+    raw = text.strip()
+    if not raw:
+        raise ValueError("Массив пуст")
+    
     result: list[int] = []
-    for token in text.replace(" ", "").split(","):
-        if not token:
-            continue
+    for i, elem in enumerate(raw.split(",")):
+        token = elem.strip()
         try:
             result.append(int(token))
         except ValueError:
+            if len(token) < 1:
+                raise ValueError(f"Лишняя запятая вместо элемента № {i+1}")
             raise ValueError(f"Некорректное число: {token!r}")
-    if not result:
-        raise ValueError("Массив пуст")
+
     return StartInput(A=tuple(result))
 
 
